@@ -1,0 +1,47 @@
+---
+import Base from "../../layouts/Base.astro";
+import WatchPlayer from "../../components/WatchPlayer.astro";
+import { readConfig } from "@shared/config";
+import { getMatchById } from "@shared/fixtures";
+import { getChannelById } from "@shared/channels";
+import { formatDateLong, formatTime } from "@shared/format";
+
+export const prerender = false;
+
+const { match: rawMatch } = Astro.params;
+const match = rawMatch ? await getMatchById(rawMatch) : null;
+const cfg = readConfig();
+
+const channel = match?.channelId ? getChannelById(match.channelId) : undefined;
+
+const title = match
+  ? `مشاهدة ${match.home.nameAr} ضد ${match.away.nameAr} — ${match.competition.nameAr} | ${cfg.brandNameAr}`
+  : `مشاهدة مباراة — ${cfg.brandNameAr}`;
+
+const description = match
+  ? `مشاهدة مباراة ${match.home.nameAr} ضد ${match.away.nameAr} على قناة ${channel?.nameAr ?? match.channelLabel ?? ""} — ${cfg.brandNameAr}.`
+  : `مشاهدة مباشرة لمباراة كرة القدم على ${cfg.brandNameAr}.`;
+---
+
+<Base title={title} description={description} canonicalPath={match ? `/watch/${encodeURIComponent(match.id)}/` : "/watch/"}>
+  <article>
+    {match ? (
+      <>
+        <header class="head">
+          <h1>مشاهدة {match.home.nameAr} ضد {match.away.nameAr}</h1>
+          <p class="muted small">
+            {match.competition.nameAr} · {formatDateLong(match.utcDate)} · {formatTime(match.utcDate, "Asia/Riyadh")}
+          </p>
+        </header>
+        <WatchPlayer channelId={channel?.id ?? ""} />
+      </>
+    ) : (
+      <div class="card player player--empty" role="status">
+        <div>
+          <h2>مباراة غير موجودة</h2>
+          <p class="muted small">لا تتوفر هذه المباراة في النافذة الحالية من بيانات المصدر.</p>
+        </div>
+      </div>
+    )}
+  </article>
+</Base>

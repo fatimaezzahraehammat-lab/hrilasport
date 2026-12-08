@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "sources": [
+    {
+      "channelId": "bein-hd-1",
+      "embedUrl": "https://27.shootinggames1.com/albaplayer/bein-sports-hd-1/",
+      "quality": "1080p",
+      "labelAr": "بث",
+      "label": "https://27.shootinggames1.com/albaplayer/bein-sports-hd-1/",
+      "authorized": true
+    }
+  ]
+}

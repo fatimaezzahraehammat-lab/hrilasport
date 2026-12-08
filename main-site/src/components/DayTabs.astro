@@ -1,0 +1,79 @@
+---
+import { dayKeyFor, type DayOffset, DEFAULT_TZ } from "@shared/format";
+
+export interface Props {
+  /** The date key of the page currently being viewed. */
+  activeKey: string;
+  tz?: string;
+  /** Extra query string to preserve (e.g. "?tz=Africa/Cairo"). */
+  query?: string;
+}
+
+const { activeKey, tz = DEFAULT_TZ, query = "" } = Astro.props;
+
+const tabs: { offset: DayOffset; label: string; key: string }[] = [
+  { offset: -1, label: "الأمس", key: dayKeyFor(-1, tz) },
+  { offset: 0, label: "اليوم", key: dayKeyFor(0, tz) },
+  { offset: 1, label: "الغد", key: dayKeyFor(1, tz) },
+];
+
+const suffix = query ? `?${query.replace(/^\?/, "")}` : "";
+---
+
+<nav class="dt" aria-label="التنقل بين الأيام">
+  {tabs.map((t) => (
+    <a
+      href={`/matches/${t.key}/${suffix}`}
+      class:list={["dt__tab", { "is-active": t.key === activeKey }]}
+      aria-current={t.key === activeKey ? "page" : undefined}
+      rel={t.key === activeKey ? undefined : "prev"}
+    >
+      <span class="dt__label">{t.label}</span>
+      <span class="dt__date num" dir="ltr">{t.key.slice(5)}</span>
+    </a>
+  ))}
+</nav>
+
+<style>
+  .dt {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    padding: 5px;
+    background: var(--ink-700);
+    border: 1px solid var(--line);
+    border-radius: var(--r-md);
+  }
+
+  .dt__tab {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+    min-height: 46px;
+    border-radius: var(--r-sm);
+    color: var(--text-2);
+    transition: background-color 0.15s ease, color 0.15s ease;
+  }
+
+  .dt__tab:hover {
+    background: var(--ink-600);
+    color: var(--text-1);
+  }
+
+  .dt__tab.is-active {
+    background: var(--lime);
+    color: var(--lime-ink);
+  }
+
+  .dt__label {
+    font-size: 13.5px;
+    font-weight: 600;
+  }
+
+  .dt__date {
+    font-size: 11px;
+    opacity: 0.75;
+  }
+</style>

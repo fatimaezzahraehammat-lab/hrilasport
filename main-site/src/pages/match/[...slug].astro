@@ -1,0 +1,555 @@
+---
+import Base from "../../layouts/Base.astro";
+import Header from "../../components/Header.astro";
+import Footer from "../../components/Footer.astro";
+import MatchCard from "../../components/MatchCard.astro";
+import DemoBanner from "../../components/DemoBanner.astro";
+import { getMatchById, getDayMatches, encodeMatchSlug } from "@shared/fixtures";
+import { readConfig } from "@shared/config";
+import { getChannelById, selectRenderableSources } from "@shared/channels";
+import { crestSrc } from "@shared/logos";
+import {
+  formatTime,
+  formatDateLong,
+  statusLabel,
+  isLive,
+  tzLabel,
+  TIMEZONES,
+  DEFAULT_TZ,
+} from "@shared/format";
+import { resolveTz } from "../../lib/page";
+
+const cfg = readConfig();
+const tz = resolveTz(Astro.url);
+const slug = Astro.params.slug ?? "";
+
+const match = await getMatchById(slug, tz);
+
+if (!match) {
+  return Astro.redirect("/404/", 302);
+}
+
+Astro.response.headers.set(
+  "cache-control",
+  match.status === "FINISHED"
+    ? "public, max-age=0, s-maxage=900, stale-while-revalidate=3600"
+    : "public, max-age=0, s-maxage=30, stale-while-revalidate=180",
+);
+
+const channel = getChannelById(match.channelId);
+const channelNameAr = channel?.nameAr ?? match.channelLabel ?? null;
+const playable = channel ? selectRenderableSources(channel).length > 0 : false;
+const live = isLive(match.status);
+const finished = match.status === "FINISHED";
+const hasScore = match.score.home != null && match.score.away != null;
+
+const site = cfg.siteUrl.replace(/\/$/, "");
+const canonicalPath = `/match/${encodeMatchSlug(match)}/`;
+const dateAr = formatDateLong(match.utcDate, tz);
+const timeAr = formatTime(match.utcDate, tz);
+
+const titleBase = `${match.home.nameAr} ضد ${match.away.nameAr}`;
+const title = hasScore
+  ? `${titleBase} ${match.score.home}-${match.score.away} — ${match.competition.nameAr} | ${cfg.brandNameAr}`
+  : `${titleBase} — موعد المباراة والقناة الناقلة | ${cfg.brandNameAr}`;
+
+const description = finished && hasScore
+  ? `نتيجة مباراة ${titleBase} في ${match.competition.nameAr} انتهت ${match.score.home}-${match.score.away}. التفاصيل الكاملة، الملعب، والقناة الناقلة.`
+  : `موعد مباراة ${titleBase} في ${match.competition.nameAr} يوم ${dateAr} الساعة ${timeAr} بتوقيت ${tzLabel(tz)}${channelNameAr ? `، على ${channelNameAr}` : ""}. التفاصيل والقناة الناقلة.`;
+
+// Related: same competition, same day, excluding this fixture.
+const day = await getDayMatches(0, tz);
+const related = day.matches
+  .filter((m) => m.competition.slug === match.competition.slug && m.id !== match.id)
+  .slice(0, 6);
+
+const statusForSchema =
+  match.status === "FINISHED"
+    ? "https://schema.org/EventScheduled"
+    : match.status === "POSTPONED"
+      ? "https://schema.org/EventPostponed"
+      : match.status === "CANCELLED"
+        ? "https://schema.org/EventCancelled"
+        : "https://schema.org/EventScheduled";
+
+const schema: Record<string, any> = {
+  "@context": "https://schema.org",
+  "@type": "SportsEvent",
+  name: `${match.home.nameAr} ضد ${match.away.nameAr}`,
+  startDate: match.utcDate,
+  endDate: new Date(new Date(match.utcDate).getTime() + 115 * 60000).toISOString(),
+  eventStatus: statusForSchema,
+  eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
+  sport: "https://schema.org/Soccer",
+  url: site + canonicalPath,
+  inLanguage: "ar",
+  description,
+  homeTeam: { "@type": "SportsTeam", name: match.home.nameAr, sport: "Soccer" },
+  awayTeam: { "@type": "SportsTeam", name: match.away.nameAr, sport: "Soccer" },
+  competitor: [
+    { "@type": "SportsTeam", name: match.home.nameAr },
+    { "@type": "SportsTeam", name: match.away.nameAr },
+  ],
+  superEvent: { "@type": "SportsEvent", name: match.competition.nameAr },
+  organizer: { "@type": "Organization", name: match.competition.nameAr },
+  location: {
+    "@type": "Place",
+    name: match.venue ?? "الملعب غير محدد",
+    address: match.venue ?? undefined,
+  },
+};
+if (channelNameAr) {
+  schema.broadcastOfEvent = {
+    "@type": "BroadcastService",
+    name: channelNameAr,
+    broadcastDisplayName: channel?.name ?? channelNameAr,
+  };
+}
+
+const breadcrumbs = {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  itemListElement: [
+    { "@type": "ListItem", position: 1, name: "الرئيسية", item: site + "/" },
+    {
+      "@type": "ListItem",
+      position: 2,
+      name: match.competition.nameAr,
+      item: `${site}/competitions/${match.competition.slug}/`,
+    },
+    { "@type": "ListItem", position: 3, name: titleBase, item: site + canonicalPath },
+  ],
+};
+---
+
+<Base
+  title={title}
+  description={description}
+  canonicalPath={canonicalPath}
+  ogType="article"
+  schema={[schema, breadcrumbs]}
+>
+  <Header />
+  <main class="main" id="main">
+    <div class="wrap stack">
+      <nav class="crumbs" aria-label="مسار التنقل">
+        <a href="/">الرئيسية</a>
+        <span aria-hidden="true">/</span>
+        <a href={`/competitions/${match.competition.slug}/`}>{match.competition.nameAr}</a>
+      </nav>
+
+      <DemoBanner origin={day.origin} />
+
+      <article class="sheet card">
+        <header class="sheet__head">
+          <p class="sheet__comp">{match.competition.nameAr}</p>
+          <h1>{match.home.nameAr} <span class="vs">ضد</span> {match.away.nameAr}</h1>
+          <p class="sheet__when">{dateAr} — {timeAr} بتوقيت {tzLabel(tz)}</p>
+        </header>
+
+        <div class="scoreboard">
+          <div class="sb__team">
+            <span class="sb__crest">
+              {match.home.crest ? <img src={crestSrc(match.home.crest)} alt="" width="56" height="56" /> : <span>{match.home.nameAr.slice(0,1)}</span>}
+            </span>
+            <span class="sb__name">{match.home.nameAr}</span>
+          </div>
+
+          <div class="sb__mid">
+            {hasScore ? (
+              <span class="sb__score num" dir="ltr">
+                {match.score.home}<i>-</i>{match.score.away}
+              </span>
+            ) : (
+              <span class="sb__kick num">{timeAr}</span>
+            )}
+            <span class:list={["sb__state", { "is-live": live }]}>
+              {live && <span class="dot dot--pulse"></span>}
+              {statusLabel(match.status, match.minute)}
+            </span>
+            {match.halfTime && (
+              <span class="sb__ht tiny muted">
+                الشوط الأول: <span class="num" dir="ltr">{match.halfTime.home}-{match.halfTime.away}</span>
+              </span>
+            )}
+          </div>
+
+          <div class="sb__team sb__team--away">
+            <span class="sb__crest">
+              {match.away.crest ? <img src={crestSrc(match.away.crest)} alt="" width="56" height="56" /> : <span>{match.away.nameAr.slice(0,1)}</span>}
+            </span>
+            <span class="sb__name">{match.away.nameAr}</span>
+          </div>
+        </div>
+
+        {(channel || channelNameAr) && (
+          <div class="watch">
+            <div class="watch__info">
+              <span class="watch__label">القناة الناقلة</span>
+              <span class="watch__chan">
+                {channelNameAr}
+                {channel && <span class="tiny muted">({channel.name})</span>}
+              </span>
+            </div>
+            {channel && (
+              <a
+                class="btn btn--primary"
+                href={`${cfg.watchUrl.replace(/\/$/, "")}/watch/${encodeURIComponent(encodeMatchSlug(match))}/`}
+                rel="nofollow"
+              >
+                {playable ? "شاهد الآن" : "صفحة القناة"}
+              </a>
+            )}
+          </div>
+        )}
+      </article>
+
+      <section class="card facts" aria-labelledby="facts-h">
+        <h2 id="facts-h">معلومات المباراة</h2>
+        <dl class="facts__grid">
+          <div>
+            <dt>البطولة</dt>
+            <dd><a href={`/competitions/${match.competition.slug}/`}>{match.competition.nameAr}</a></dd>
+          </div>
+          <div>
+            <dt>التاريخ</dt>
+            <dd>{dateAr}</dd>
+          </div>
+          <div>
+            <dt>التوقيت</dt>
+            <dd class="num">{timeAr}</dd>
+          </div>
+          <div>
+            <dt>الملعب</dt>
+            <dd>{match.venue ?? "غير محدد"}</dd>
+          </div>
+          <div>
+            <dt>الحالة</dt>
+            <dd>{statusLabel(match.status, match.minute)}</dd>
+          </div>
+          <div>
+            <dt>القناة</dt>
+            <dd>{channelNameAr ?? "غير معلنة"}</dd>
+          </div>
+        </dl>
+
+        <details class="tzs">
+          <summary>التوقيت في مدن أخرى</summary>
+          <ul>
+            {TIMEZONES.filter((t) => t.id !== tz).map((t) => (
+              <li>
+                <span>{t.labelAr}</span>
+                <span class="num">{formatTime(match.utcDate, t.id)}</span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      </section>
+
+      <section class="card prose" aria-labelledby="about-h">
+        <h2 id="about-h">عن المباراة</h2>
+        <p>
+          يستضيف {match.home.nameAr} نظيره {match.away.nameAr} في إطار
+          {match.competition.nameAr}. تنطلق المباراة يوم {dateAr} في تمام
+          الساعة {timeAr} بتوقيت {tzLabel(tz)}.
+        </p>
+        <p>
+          تُنقل المباراة عبر {channelNameAr ?? "قناة لم يُعلن عنها بعد"}.
+          تُحدَّث حالة المباراة والنتيجة تلقائياً، ويمكنك متابعة بقية مباريات
+          {match.competition.nameAr} من صفحة البطولة.
+        </p>
+      </section>
+
+      {related.length > 0 && (
+        <section aria-labelledby="rel-h">
+          <div class="section-head">
+            <h2 id="rel-h">مباريات أخرى في {match.competition.nameAr}</h2>
+            <a class="small muted" href={`/competitions/${match.competition.slug}/`}>الكل</a>
+          </div>
+          <ul class="rel">
+            {related.map((m) => (
+              <li><MatchCard match={m} tz={tz} hideCompetition={true} /></li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
+  </main>
+  <Footer />
+</Base>
+
+<style>
+  .crumbs {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 12.5px;
+    color: var(--text-3);
+  }
+  .crumbs a:hover {
+    color: var(--lime);
+  }
+
+  .sheet {
+    padding: 22px 20px;
+  }
+
+  .sheet__head {
+    text-align: center;
+    padding-bottom: 18px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .sheet__comp {
+    margin: 0 0 6px;
+    font-size: 12.5px;
+    color: var(--lime);
+    font-weight: 600;
+  }
+
+  .sheet__head h1 {
+    font-size: clamp(1.15rem, 1rem + 0.9vw, 1.6rem);
+  }
+
+  .vs {
+    color: var(--text-3);
+    font-weight: 400;
+    font-size: 0.8em;
+    padding-inline: 4px;
+  }
+
+  .sheet__when {
+    margin: 7px 0 0;
+    font-size: 13px;
+    color: var(--text-2);
+  }
+
+  .scoreboard {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 12px;
+    padding: 22px 0;
+  }
+
+  .sb__team {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    text-align: center;
+  }
+
+  .sb__crest {
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    background: var(--ink-500);
+    display: grid;
+    place-items: center;
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--text-2);
+    overflow: hidden;
+  }
+
+  .sb__crest img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    padding: 5px;
+  }
+
+  .sb__name {
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.3;
+  }
+
+  .sb__mid {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    min-width: 96px;
+  }
+
+  .sb__score {
+    display: inline-flex;
+    /* Home team is on the right in RTL; keep its goals adjacent to it. */
+    flex-direction: row-reverse;
+    align-items: baseline;
+    gap: 7px;
+    font-size: 34px;
+    font-weight: 700;
+    line-height: 1;
+    direction: ltr;
+  }
+
+  .sb__score i {
+    font-style: normal;
+    color: var(--text-3);
+    font-weight: 400;
+    font-size: 0.7em;
+  }
+
+  .sb__kick {
+    font-size: 24px;
+    font-weight: 700;
+  }
+
+  .sb__state {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 12px;
+    color: var(--text-3);
+    font-weight: 500;
+  }
+
+  .sb__state.is-live {
+    color: #FF8B9C;
+    font-weight: 700;
+  }
+
+  .sb__ht {
+    margin-top: 2px;
+  }
+
+  .watch {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    flex-wrap: wrap;
+    padding: 14px;
+    border-radius: var(--r-md);
+    background: var(--ink-600);
+    border: 1px solid var(--line);
+  }
+
+  .watch__info {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .watch__label {
+    font-size: 11px;
+    color: var(--text-3);
+  }
+
+  .watch__chan {
+    font-size: 14px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .facts {
+    padding: 20px;
+  }
+
+  .facts h2 {
+    font-size: 1.05rem;
+    margin-bottom: 14px;
+  }
+
+  .facts__grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 14px;
+    margin: 0;
+  }
+
+  .facts__grid dt {
+    font-size: 11.5px;
+    color: var(--text-3);
+    margin-bottom: 2px;
+  }
+
+  .facts__grid dd {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 500;
+  }
+
+  .facts__grid dd a:hover {
+    color: var(--lime);
+  }
+
+  .tzs {
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+  }
+
+  .tzs summary {
+    cursor: pointer;
+    font-size: 13px;
+    color: var(--text-2);
+    font-weight: 500;
+  }
+
+  .tzs summary:hover {
+    color: var(--lime);
+  }
+
+  .tzs ul {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 8px 16px;
+    margin-top: 12px;
+  }
+
+  .tzs li {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 13px;
+    color: var(--text-2);
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .prose {
+    padding: 20px;
+  }
+
+  .prose h2 {
+    font-size: 1.05rem;
+    margin-bottom: 10px;
+  }
+
+  .prose p {
+    color: var(--text-2);
+    font-size: 14px;
+    line-height: 1.8;
+    margin-bottom: 0.8em;
+  }
+
+  .prose p:last-child {
+    margin-bottom: 0;
+  }
+
+  .rel {
+    display: grid;
+    gap: 7px;
+  }
+
+  @media (max-width: 460px) {
+    .sb__score {
+      font-size: 28px;
+    }
+    .sb__name {
+      font-size: 12.5px;
+    }
+    .sb__crest {
+      width: 46px;
+      height: 46px;
+    }
+  }
+</style>

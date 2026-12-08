@@ -1,0 +1,39 @@
+---
+import ProseShell from "../components/ProseShell.astro";
+import { readConfig } from "@shared/config";
+
+const cfg = readConfig();
+const email = (import.meta.env.PUBLIC_CONTACT_EMAIL as string | undefined) ?? "";
+
+const title = `اتصل بنا | ${cfg.brandNameAr}`;
+const description = `كيفية التواصل مع فريق ${cfg.brandNameAr} للإبلاغ عن خطأ في موعد مباراة أو نتيجة، أو لاقتراح تحسين.`;
+---
+
+<ProseShell title={title} description={description} canonicalPath="/contact/" h1="اتصل بنا">
+  <h2>الإبلاغ عن خطأ</h2>
+  <p>
+    أدق ما يمكنك إرساله هو <strong>رابط صفحة المباراة</strong> مع وصف الخطأ
+    (الموعد، النتيجة، أو القناة الناقلة). هذا يسمح لنا بتصحيحه بسرعة.
+  </p>
+
+  <h2>البريد الإلكتروني</h2>
+  {
+    email ? (
+      <p>
+        راسلنا على <a href={`mailto:${email}`}>{email}</a>.
+      </p>
+    ) : (
+      <p>
+        لم يُعلن عنوان البريد الإلكتروني بعد. سيُضاف هنا فور توفّره.
+        في هذه الأثناء يمكنك الرجوع إلى <a href="/how-we-source-data/">صفحة مصادر البيانات</a>
+        لمعرفة مزوّد البيانات المستخدم.
+      </p>
+    )
+  }
+
+  <h2>ما لا نستطيع مساعدتك فيه</h2>
+  <p>
+    لا نقدّم دعماً تقنياً لخدمات بث تابعة لأطراف أخرى، ولا نملك صلاحية على أي
+    إشارة تلفزيونية. حقوق البث تعود للقنوات المرخّصة وأصحاب الحقوق.
+  </p>
+</ProseShell>

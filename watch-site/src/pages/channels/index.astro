@@ -1,0 +1,46 @@
+---
+import Base from "../../layouts/Base.astro";
+import { CHANNELS } from "@shared/channels";
+import { readConfig } from "@shared/config";
+
+const cfg = readConfig();
+const groups: Record<string, typeof CHANNELS> = {};
+for (const c of CHANNELS) {
+  const g = c.group || "streaming";
+  (groups[g] ||= []).push(c);
+}
+const groupLabels: Record<string, string> = {
+  premium: "باقات مميزة",
+  extra: "إضافية",
+  arabic: "قنوات عربية",
+  streaming: "بث مباشر",
+};
+---
+
+<Base title={`القنوات — ${cfg.brandNameAr}`} description={`قنوات المشاهدة المتاحة في منصة ${cfg.brandNameAr}.`} canonicalPath="/channels/">
+  <article>
+    <header class="head">
+      <h1>القنوات</h1>
+      <p class="muted small">صفحات القنوات الدائمة للمنصة.</p>
+    </header>
+    {Object.entries(groups).map(([g, list]) => (
+      <section>
+        <h2>{groupLabels[g] ?? g}</h2>
+        <ul class="chan-list">
+          {list.map((c) => (
+            <li>
+              <a href={`/channels/${c.slug}/`}>
+                <span>{c.nameAr}</span>
+                <span class="muted small">{c.name}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </section>
+    ))}
+    <p class="small muted">
+      تُحمَّل القنوات المُصرَّفة فقط. أي قناة بدون مصدر مُصرَّف تُظهر حالة غير متاحة
+      بدل مشغّل معطّل.
+    </p>
+  </article>
+</Base>

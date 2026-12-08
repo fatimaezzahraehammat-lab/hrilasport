@@ -1,0 +1,97 @@
+---
+import type { DataOrigin } from "@shared/types";
+
+export interface Props {
+  note?: string;
+  origin: DataOrigin;
+}
+const { note, origin } = Astro.props;
+
+/**
+ * Only show a banner when the data is not simply live. "seed" means demo data,
+ * "error" means the fetch failed, "unavailable" means the source does not
+ * publish that date. In the last two cases the note explains why, so the page
+ * never presents an empty list as "there were no matches".
+ */
+const banner =
+  origin === "seed"
+    ? {
+        kind: "demo",
+        tag: "بيانات تجريبية",
+        text: note ?? "لم يتم ربط مصدر بيانات مباشر بعد، لذا تُعرض بيانات تجريبية للتوضيح فقط.",
+      }
+    : origin === "error"
+      ? {
+          kind: "error",
+          tag: "تعذّر التحديث",
+          text: note ?? "تعذّر جلب البيانات من المصدر. لم تُعرض بيانات بديلة.",
+        }
+      : origin === "unavailable"
+        ? {
+            kind: "info",
+            tag: "غير متاح",
+            text: note ?? "لا تتوفر بيانات لهذا التاريخ.",
+          }
+        : null;
+---
+
+{
+  banner && (
+    <div class:list={["demo", `demo--${banner.kind}`]} role="status">
+      <span class="demo__tag">{banner.tag}</span>
+      <span class="demo__text">{banner.text}</span>
+    </div>
+  )
+}
+
+<style>
+  .demo {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 11px 13px;
+    border-radius: var(--r-md);
+    background: rgba(214, 255, 63, 0.07);
+    border: 1px solid rgba(214, 255, 63, 0.22);
+    font-size: 12.5px;
+    line-height: 1.55;
+    color: #dce9b8;
+  }
+
+  .demo--error {
+    background: rgba(255, 106, 106, 0.08);
+    border-color: rgba(255, 106, 106, 0.28);
+    color: #ffd2d2;
+  }
+
+  .demo--info {
+    background: var(--ink-700);
+    border-color: var(--line-strong);
+    color: var(--text-2);
+  }
+
+  .demo__tag {
+    flex: 0 0 auto;
+    background: var(--lime);
+    color: var(--lime-ink);
+    font-weight: 700;
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    margin-top: 1px;
+  }
+
+  .demo--error .demo__tag {
+    background: #ff6a6a;
+    color: #2a0a0a;
+  }
+
+  .demo--info .demo__tag {
+    background: var(--ink-500);
+    color: var(--text-1);
+  }
+
+  .demo__text {
+    min-width: 0;
+  }
+</style>

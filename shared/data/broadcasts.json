@@ -1,0 +1,38 @@
+{
+  "_comment": [
+    "Broadcast map. This is the ONLY file to edit when a broadcaster changes.",
+    "Resolution order: matchOverrides[matchId] -> competitionDefaults[slug] -> null.",
+    "",
+    "IMPORTANT: competitionDefaults are editorial fallbacks for when a fixture has",
+    "no explicit override. In reality a broadcaster runs several channels at once,",
+    "so concurrent matches must be given explicit overrides. Treat defaults as a",
+    "best-effort hint, not a guarantee, and keep them current.",
+    "",
+    "Channel ids must exist in shared/channels.ts."
+  ],
+  "competitionDefaults": {
+    "champions-league": "bein-hd-1",
+    "europa-league": "bein-hd-2",
+    "premier-league": "bein-hd-1",
+    "la-liga": "bein-hd-3",
+    "serie-a": "bein-hd-4",
+    "bundesliga": "bein-hd-5",
+    "ligue-1": "bein-hd-6",
+    "eredivisie": "bein-hd-7",
+    "primeira-liga": "bein-hd-7",
+    "championship": "bein-hd-8",
+    "brasileirao": "bein-hd-9",
+    "saudi-pro-league": "bein-hd-1",
+    "egyptian-premier-league": "bein-xtra-1",
+    "botola": "bein-xtra-2",
+    "algerian-ligue-1": "bein-xtra-2",
+    "tunisian-ligue-1": "bein-xtra-2",
+    "qatar-stars-league": "bein-hd-2",
+    "uae-pro-league": "bein-hd-3",
+    "caf-champions-league": "bein-hd-7",
+    "caf-confederation-cup": "bein-hd-8",
+    "world-cup": "bein-hd-1",
+    "euro": "bein-hd-1"
+  },
+  "matchOverrides": {}
+}

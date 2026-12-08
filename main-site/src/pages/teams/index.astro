@@ -1,0 +1,139 @@
+---
+import Base from "../../layouts/Base.astro";
+import Header from "../../components/Header.astro";
+import Footer from "../../components/Footer.astro";
+import { getDayMatches, collectTeams } from "@shared/fixtures";
+import { crestSrc } from "@shared/logos";
+import { readConfig } from "@shared/config";
+import { tzLabel } from "@shared/format";
+import { resolveTz } from "../../lib/page";
+
+const cfg = readConfig();
+const tz = resolveTz(Astro.url);
+
+const days = await Promise.all([-1, 0, 1].map((o) => getDayMatches(o as -1 | 0 | 1, tz)));
+const teams = collectTeams(days.flatMap((d) => d.matches));
+
+const byComp = new Map<string, { nameAr: string; teams: typeof teams }>();
+for (const t of teams) {
+  const key = t.competitionSlug;
+  if (!byComp.has(key)) byComp.set(key, { nameAr: t.competitionSlug, teams: [] });
+  byComp.get(key)!.teams.push(t);
+}
+
+Astro.response.headers.set(
+  "cache-control",
+  "public, max-age=0, s-maxage=600, stale-while-revalidate=3600",
+);
+
+const title = `الفرق — مباريات ونتائج الفرق العربية والأوروبية | ${cfg.brandNameAr}`;
+const description = `تصفّح ${teams.length} فريقاً تظهر مبارياتهم خلال الأيام القريبة، بتوقيت ${tzLabel(tz)}، مع روابط مباشرة لجدول كل فريق.`;
+---
+
+<Base title={title} description={description} canonicalPath="/teams/">
+  <Header />
+  <main class="main" id="main">
+    <div class="wrap stack">
+      <div class="head">
+        <h1>الفرق</h1>
+        <p class="muted small">الفرق التي لديها مباريات خلال الأيام القريبة.</p>
+      </div>
+
+      {teams.length === 0 ? (
+        <div class="empty"><p>لا توجد فرق لعرضها حالياً.</p></div>
+      ) : (
+        <section aria-labelledby="all-teams">
+          <div class="section-head">
+            <h2 id="all-teams">{teams.length} فريق</h2>
+          </div>
+          <ul class="grid">
+            {teams.map((t) => (
+              <li>
+                <a class="team" href={`/teams/${t.slug}/`}>
+                  <span class="team__crest" aria-hidden="true">
+                    {t.crest ? <img src={crestSrc(t.crest)} alt="" width="26" height="26" loading="lazy" /> : t.nameAr.slice(0, 1)}
+                  </span>
+                  <span class="team__name">{t.nameAr}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
+  </main>
+  <Footer />
+</Base>
+
+<style>
+  .head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .head p {
+    margin: 0;
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+    gap: 7px;
+  }
+
+  .team {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 9px 11px;
+    background: var(--ink-700);
+    border: 1px solid var(--line);
+    border-radius: var(--r-md);
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+  }
+
+  .team:hover {
+    border-color: var(--line-strong);
+    background: var(--ink-600);
+  }
+
+  .team__crest {
+    flex: 0 0 auto;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: var(--ink-500);
+    display: grid;
+    place-items: center;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text-2);
+    overflow: hidden;
+  }
+
+  .team__crest img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    padding: 2px;
+  }
+
+  .team__name {
+    font-size: 13px;
+    font-weight: 500;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .empty {
+    padding: 34px 18px;
+    text-align: center;
+    background: var(--ink-700);
+    border: 1px dashed var(--line-strong);
+    border-radius: var(--r-lg);
+    color: var(--text-2);
+  }
+</style>

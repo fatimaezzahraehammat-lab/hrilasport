@@ -1,0 +1,22 @@
+{
+  "name": "hrilasport-main",
+  "type": "module",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "astro dev --port 4321",
+    "build": "npm run verify && astro build",
+    "build:only": "astro build",
+    "verify": "node scripts/run-verify.mjs",
+    "preview": "astro preview --port 4321",
+    "deploy": "astro build && wrangler pages deploy dist --project-name hrilasport"
+  },
+  "dependencies": {
+    "@astrojs/cloudflare": "12.6.13",
+    "astro": "5.18.2"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0",
+    "sharp": "^0.34.0"
+  }
+}

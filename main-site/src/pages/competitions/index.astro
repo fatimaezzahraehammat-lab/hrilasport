@@ -1,0 +1,104 @@
+---
+import Base from "../../layouts/Base.astro";
+import Header from "../../components/Header.astro";
+import Footer from "../../components/Footer.astro";
+import { readConfig } from "@shared/config";
+import { indexableCompetitions } from "@shared/competitions";
+
+const cfg = readConfig();
+const comps = indexableCompetitions();
+
+// Group by region for scanability.
+const byArea = new Map<string, typeof comps>();
+for (const c of comps) {
+  const area = c.areaAr || "أخرى";
+  if (!byArea.has(area)) byArea.set(area, []);
+  byArea.get(area)!.push(c);
+}
+
+Astro.response.headers.set(
+  "cache-control",
+  "public, max-age=0, s-maxage=3600, stale-while-revalidate=86400",
+);
+
+const title = `البطولات والمسابقات — جدول المباريات | ${cfg.brandNameAr}`;
+const description = `تصفّح البطولات المتاحة على ${cfg.brandNameAr}: ${comps.slice(0, 6).map((c) => c.nameAr).join("، ")} وغيرها، مع جدول المباريات والنتائج.`;
+---
+
+<Base title={title} description={description} canonicalPath="/competitions/">
+  <Header />
+  <main class="main" id="main">
+    <div class="wrap stack">
+      <div class="head">
+        <h1>البطولات</h1>
+        <p class="muted small">اختر بطولة لعرض مبارياتها ونتائجها.</p>
+      </div>
+
+      {[...byArea.entries()].map(([area, list]) => (
+        <section aria-labelledby={`a-${area}`}>
+          <div class="section-head">
+            <h2 id={`a-${area}`}>{area}</h2>
+          </div>
+          <ul class="grid">
+            {list.map((c) => (
+              <li>
+                <a class="comp" href={`/competitions/${c.slug}/`}>
+                  <span class="comp__name">{c.nameAr}</span>
+                  <span class="comp__en">{c.name}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </div>
+  </main>
+  <Footer />
+</Base>
+
+<style>
+  .head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .head p {
+    margin: 0;
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+    gap: 8px;
+  }
+
+  .comp {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    padding: 12px 14px;
+    background: var(--ink-700);
+    border: 1px solid var(--line);
+    border-radius: var(--r-md);
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+  }
+
+  .comp:hover {
+    border-color: var(--line-strong);
+    background: var(--ink-600);
+  }
+
+  .comp__name {
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  .comp__en {
+    font-size: 11px;
+    color: var(--text-3);
+    direction: ltr;
+    text-align: start;
+  }
+</style>

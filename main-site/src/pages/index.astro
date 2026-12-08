@@ -1,0 +1,299 @@
+---
+import Base from "../layouts/Base.astro";
+import Header from "../components/Header.astro";
+import Footer from "../components/Footer.astro";
+import DayTabs from "../components/DayTabs.astro";
+import DemoBanner from "../components/DemoBanner.astro";
+import MatchGroups from "../components/MatchGroups.astro";
+import MatchCard from "../components/MatchCard.astro";
+import { getDayMatches, encodeMatchSlug } from "@shared/fixtures";
+import { readConfig } from "@shared/config";
+import { dayWindow, formatDateLong, formatDateTitle, tzLabel, dayLabel, DEFAULT_TZ } from "@shared/format";
+import { resolveTz, groupByCompetition, liveMatches, countByStatus } from "../lib/page";
+import { indexableCompetitions } from "@shared/competitions";
+
+const cfg = readConfig();
+const tz = resolveTz(Astro.url);
+const day = await getDayMatches(0, tz);
+const { key } = dayWindow(0, tz);
+
+// Live fixtures get their own strip, so the grouped list excludes them and
+// nothing is rendered twice on the same page. Groups are ordered by
+// competition tier, so the Champions League leads and the Championship trails.
+const groups = groupByCompetition(day.matches, { excludeLive: true });
+const live = liveMatches(day.matches);
+const stats = countByStatus(day.matches);
+const dateLong = formatDateLong(day.matches[0]?.utcDate ?? new Date().toISOString(), tz);
+const comps = indexableCompetitions().slice(0, 12);
+
+Astro.response.headers.set(
+  "cache-control",
+  "public, max-age=0, s-maxage=45, stale-while-revalidate=240",
+);
+
+const title = `مباريات اليوم ${formatDateTitle(day.matches[0]?.utcDate ?? new Date().toISOString(), tz)} — جدول المباريات والنتائج | ${cfg.brandNameAr}`;
+const description = `جدول مباريات اليوم ${formatDateTitle(day.matches[0]?.utcDate ?? new Date().toISOString(), tz)} بتوقيت ${tzLabel(tz)}: ${stats.total} مباراة${stats.live ? ` منها ${stats.live} جارية الآن` : ""}. المواعيد، القنوات الناقلة، والنتائج المباشرة مع التحديث التلقائي.`;
+
+const schema = {
+  "@context": "https://schema.org",
+  "@type": "CollectionPage",
+  name: `مباريات اليوم ${key}`,
+  description,
+  url: `${cfg.siteUrl.replace(/\/$/, "")}/`,
+  inLanguage: "ar",
+  isPartOf: { "@type": "WebSite", url: cfg.siteUrl.replace(/\/$/, "") + "/" },
+  mainEntity: {
+    "@type": "ItemList",
+    numberOfItems: day.matches.length,
+    itemListElement: day.matches.slice(0, 30).map((m, i) => ({
+      "@type": "ListItem",
+      position: i + 1,
+      url: `${cfg.siteUrl.replace(/\/$/, "")}/match/${encodeMatchSlug(m)}/`,
+      name: `${m.home.nameAr} ضد ${m.away.nameAr}`,
+    })),
+  },
+};
+---
+
+<Base
+  title={title}
+  description={description}
+  canonicalPath="/"
+  schema={schema}
+>
+  <Header />
+  <main class="main" id="main">
+    <div class="wrap stack">
+      <section class="hero">
+        <div class="hero__top">
+          <div>
+            <h1>مباريات اليوم</h1>
+            <p class="hero__date">{dateLong}</p>
+          </div>
+          <div class="hero__stats" aria-labelledby="hero-stats-h">
+            <h2 id="hero-stats-h" class="visually-hidden">إحصاءات اليوم</h2>
+            <div class="stat">
+              <span class="stat__n num">{stats.total}</span>
+              <span class="stat__l">مباراة</span>
+            </div>
+            {stats.live > 0 && (
+              <div class="stat stat--live">
+                <span class="stat__n num">{stats.live}</span>
+                <span class="stat__l">مباشر</span>
+              </div>
+            )}
+            <div class="stat">
+              <span class="stat__n num">{stats.upcoming}</span>
+              <span class="stat__l">قادمة</span>
+            </div>
+            {stats.finished > 0 && (
+              <div class="stat">
+                <span class="stat__n num">{stats.finished}</span>
+                <span class="stat__l">انتهت</span>
+              </div>
+            )}
+          </div>
+        </div>
+
+        <DayTabs activeKey={key} tz={tz} />
+      </section>
+
+      <DemoBanner origin={day.origin} note={day.note} />
+
+      {live.length > 0 && (
+        <section aria-labelledby="live-h">
+          <div class="section-head">
+            <h2 id="live-h">جارية الآن</h2>
+            <span class="chip chip--live">
+              <span class="dot dot--pulse"></span>
+              مباشر
+            </span>
+          </div>
+          <ul class="live-list">
+            {live.map((m) => (
+              <li><MatchCard match={m} tz={tz} hideCompetition={false} /></li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <section aria-labelledby="all-h">
+        <div class="section-head">
+          <h2 id="all-h">{dayLabel(0)} حسب البطولة</h2>
+        </div>
+        {groups.length > 0 ? (
+          <MatchGroups groups={groups} tz={tz} />
+        ) : (
+          <div class="empty">
+            <p>لا توجد مباريات مسجّلة لهذا اليوم حتى الآن.</p>
+            <p class="small muted">قد يكون الجدول لم يُحدَّث بعد أو أن اليوم بلا مباريات رسمية.</p>
+          </div>
+        )}
+      </section>
+
+      <section class="intro card" aria-labelledby="intro-h">
+        <h2 id="intro-h">كيف تستفيد من هذه الصفحة</h2>
+        <p>
+          هذه الصفحة تجمع كل مباريات اليوم في مكان واحد: موعد انطلاق كل مباراة
+          بتوقيتك المحلي، اسم البطولة، وحالة المباراة (لم تبدأ، جارية الآن، أو
+          انتهت) مع النتيجة فور تحديثها.
+        </p>
+        <p>
+          اضغط على أي مباراة للانتقال إلى صفحتها الكاملة، حيث تجد القناة الناقلة،
+          وملعب المباراة، ووقت الانطلاق بتوقيتات مختلفة، إضافة إلى روابط بقية
+          مباريات نفس البطولة.
+        </p>
+        <p class="small muted">
+          المواعيد المعروضة محسوبة على أساس توقيت {tzLabel(tz)}، ويمكن تغييره من صفحة المباراة.
+        </p>
+      </section>
+
+      <section aria-labelledby="comps-h">
+        <div class="section-head">
+          <h2 id="comps-h">تصفح حسب البطولة</h2>
+          <a class="small muted" href="/competitions/">كل البطولات</a>
+        </div>
+        <ul class="comps">
+          {comps.map((c) => (
+            <li>
+              <a class="comp" href={`/competitions/${c.slug}/`}>
+                <span class="comp__name">{c.nameAr}</span>
+                <span class="comp__area">{c.areaAr}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </section>
+    </div>
+  </main>
+  <Footer />
+</Base>
+
+<style>
+  .hero {
+    display: grid;
+    gap: 16px;
+  }
+
+  .hero__top {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+
+  .hero__date {
+    margin: 4px 0 0;
+    color: var(--text-2);
+    font-size: 13.5px;
+  }
+
+  .hero__stats {
+    display: flex;
+    gap: 8px;
+  }
+
+  .stat {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: 62px;
+    padding: 7px 10px;
+    background: var(--ink-700);
+    border: 1px solid var(--line);
+    border-radius: var(--r-sm);
+  }
+
+  .stat--live {
+    border-color: rgba(255, 61, 90, 0.35);
+    background: rgba(255, 61, 90, 0.08);
+  }
+
+  .stat__n {
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1.15;
+  }
+
+  .stat--live .stat__n {
+    color: #FF8B9C;
+  }
+
+  .stat__l {
+    font-size: 10.5px;
+    color: var(--text-3);
+  }
+
+  .live-list {
+    display: grid;
+    gap: 7px;
+  }
+
+  .empty {
+    padding: 34px 18px;
+    text-align: center;
+    background: var(--ink-700);
+    border: 1px dashed var(--line-strong);
+    border-radius: var(--r-lg);
+    color: var(--text-2);
+  }
+
+  .empty p:first-child {
+    font-weight: 600;
+    color: var(--text-1);
+    margin-bottom: 6px;
+  }
+
+  .intro {
+    padding: 20px;
+  }
+
+  .intro h2 {
+    font-size: 1.05rem;
+    margin-bottom: 10px;
+  }
+
+  .intro p {
+    color: var(--text-2);
+    font-size: 14px;
+    line-height: 1.75;
+    margin-bottom: 0.85em;
+  }
+
+  .intro p:last-child {
+    margin-bottom: 0;
+  }
+
+  .comps {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 8px;
+  }
+
+  .comp {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 11px 12px;
+    background: var(--ink-700);
+    border: 1px solid var(--line);
+    border-radius: var(--r-md);
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+  }
+
+  .comp:hover {
+    border-color: var(--line-strong);
+    background: var(--ink-600);
+  }
+
+  .comp__name {
+    font-size: 13.5px;
+    font-weight: 600;
+  }
+
+  .comp__area {
+    font-size: 11px;
+    color: var(--text-3);
+  }
+</style>

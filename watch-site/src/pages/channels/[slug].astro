@@ -1,0 +1,34 @@
+---
+import Base from "../../layouts/Base.astro";
+import WatchPlayer from "../../components/WatchPlayer.astro";
+import { readConfig } from "@shared/config";
+import { CHANNELS, getChannelById, getChannelBySlug } from "@shared/channels";
+
+export const prerender = true;
+
+export async function getStaticPaths() {
+  return CHANNELS.map((c) => ({ params: { slug: c.slug } }));
+}
+
+const { slug } = Astro.params;
+const channel = getChannelBySlug(slug ?? "") ?? getChannelById(slug ?? "");
+
+if (!channel) {
+  return Astro.rewrite("/404/");
+}
+
+const cfg = readConfig();
+
+const title = `${channel.nameAr} — صفحة المشاهدة | ${cfg.brandNameAr}`;
+---
+
+<Base title={title} description={`مشاهدة مباريات البطولات على قناة ${channel.nameAr} عبر منصة ${cfg.brandNameAr}.`} canonicalPath={`/channels/${channel.slug}/`}>
+  <article>
+    <header class="head">
+      <h1>{channel.nameAr}</h1>
+      <p class="muted small">{channel.name}</p>
+      <p class="muted small">صفحة قناة دائمة — مشاركة الرابط مع أي متابع.</p>
+    </header>
+    <WatchPlayer channelId={channel.id} />
+  </article>
+</Base>

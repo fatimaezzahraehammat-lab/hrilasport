@@ -1,0 +1,213 @@
+---
+import Base from "../../layouts/Base.astro";
+import Header from "../../components/Header.astro";
+import Footer from "../../components/Footer.astro";
+import DayTabs from "../../components/DayTabs.astro";
+import DemoBanner from "../../components/DemoBanner.astro";
+import MatchGroups from "../../components/MatchGroups.astro";
+import { getMatchesForDate, encodeMatchSlug } from "@shared/fixtures";
+import { readConfig } from "@shared/config";
+import {
+  formatDateLong,
+  formatDateTitle,
+  dayKeyFor,
+  tzLabel,
+  DEFAULT_TZ,
+} from "@shared/format";
+import { resolveTz, groupByCompetition, countByStatus, tzQuery } from "../../lib/page";
+
+const cfg = readConfig();
+const tz = resolveTz(Astro.url);
+const dateParam = Astro.params.date ?? "";
+
+// Friendly aliases. These are permanently redirected to the canonical date URL
+// so there is exactly one indexable URL per day.
+const ALIASES: Record<string, number> = { today: 0, yesterday: -1, tomorrow: 1 };
+if (dateParam in ALIASES) {
+  const k = dayKeyFor(ALIASES[dateParam] as -1 | 0 | 1, tz);
+  return Astro.redirect(`/matches/${k}/${tzQuery(tz)}`, 301);
+}
+
+const valid = /^\d{4}-\d{2}-\d{2}$/.test(dateParam) && !Number.isNaN(Date.parse(dateParam));
+if (!valid) {
+  return Astro.redirect("/404/", 302);
+}
+
+const day = await getMatchesForDate(dateParam, tz);
+const groups = groupByCompetition(day.matches);
+const stats = countByStatus(day.matches);
+
+// Thin-page control: index a bounded window around today, noindex the rest.
+const todayKey = dayKeyFor(0, tz);
+const diffDays = Math.round(
+  (Date.parse(dateParam + "T00:00:00Z") - Date.parse(todayKey + "T00:00:00Z")) / 86400000,
+);
+// A date the source cannot serve, or one where the fetch failed, must never be
+// indexed: it would put an empty/error page in the index under a real URL.
+const noindex =
+  diffDays < -45 || diffDays > 10 || day.origin === "unavailable" || day.origin === "error";
+
+const anchor = day.matches[0]?.utcDate ?? `${dateParam}T12:00:00Z`;
+const dateLong = formatDateLong(anchor, tz);
+const dateTitle = formatDateTitle(anchor, tz);
+
+// Previous / next day links (bounded so crawl stays sane).
+function shiftKey(delta: number): string {
+  const d = new Date(dateParam + "T12:00:00Z");
+  d.setUTCDate(d.getUTCDate() + delta);
+  return d.toISOString().slice(0, 10);
+}
+const prevKey = shiftKey(-1);
+const nextKey = shiftKey(1);
+
+const isToday = diffDays === 0;
+const isPast = diffDays < 0;
+
+const title = isToday
+  ? `مباريات اليوم ${dateTitle} — جدول المباريات والنتائج | ${cfg.brandNameAr}`
+  : isPast
+    ? `نتائج مباريات ${dateTitle} — ${stats.total} مباراة | ${cfg.brandNameAr}`
+    : `مباريات ${dateTitle} — جدول المباريات والقنوات | ${cfg.brandNameAr}`;
+
+const description = isPast
+  ? `نتائج مباريات ${dateLong}: ${stats.total} مباراة في مختلف البطولات، مع النتائج النهائية والقنوات الناقلة.`
+  : `جدول مباريات ${dateLong} بتوقيت ${tzLabel(tz)}: ${stats.total} مباراة${stats.live ? ` منها ${stats.live} جارية الآن` : ""}. المواعيد والقنوات الناقلة والنتائج.`;
+
+Astro.response.headers.set(
+  "cache-control",
+  diffDays < 0
+    ? "public, max-age=0, s-maxage=900, stale-while-revalidate=86400"
+    : "public, max-age=0, s-maxage=45, stale-while-revalidate=240",
+);
+
+const site = cfg.siteUrl.replace(/\/$/, "");
+const canonicalPath = `/matches/${dateParam}/`;
+
+const schema = {
+  "@context": "https://schema.org",
+  "@type": "CollectionPage",
+  name: title,
+  description,
+  url: site + canonicalPath,
+  inLanguage: "ar",
+  mainEntity: {
+    "@type": "ItemList",
+    numberOfItems: day.matches.length,
+    itemListElement: day.matches.slice(0, 40).map((m, i) => ({
+      "@type": "ListItem",
+      position: i + 1,
+      url: `${site}/match/${encodeMatchSlug(m)}/`,
+      name: `${m.home.nameAr} ضد ${m.away.nameAr}`,
+    })),
+  },
+};
+---
+
+<Base title={title} description={description} canonicalPath={canonicalPath} noindex={noindex} schema={schema}>
+  <Header />
+  <main class="main" id="main">
+    <div class="wrap stack">
+      <div class="head">
+        <div>
+          <h1>
+            {isToday ? "مباريات اليوم" : isPast ? "نتائج مباريات" : "مباريات"}
+            <span class="head__date">{dateTitle}</span>
+          </h1>
+          <p class="head__sub">{dateLong} · {stats.total} مباراة</p>
+        </div>
+        <nav class="daynav" aria-label="التنقل بين الأيام">
+          <a href={`/matches/${prevKey}/${tzQuery(tz)}`} rel="prev" aria-label="اليوم السابق">→ السابق</a>
+          <a href={`/matches/${nextKey}/${tzQuery(tz)}`} rel="next" aria-label="اليوم التالي">التالي ←</a>
+        </nav>
+      </div>
+
+      <DayTabs activeKey={dateParam} tz={tz} query={tzQuery(tz).replace(/^\?/, "")} />
+
+      <DemoBanner origin={day.origin} note={day.note} />
+
+      {groups.length > 0 ? (
+        <MatchGroups groups={groups} tz={tz} />
+      ) : (
+        <div class="empty">
+          <p>
+            {day.origin === "error"
+              ? "تعذّر تحميل مباريات هذا اليوم."
+              : day.origin === "unavailable"
+                ? "لا تتوفر بيانات لهذا التاريخ."
+                : "لا توجد مباريات مسجّلة في هذا التاريخ."}
+          </p>
+          <p class="small muted">
+            {day.origin === "live" || day.origin === "cache"
+              ? "جرّب يوماً آخر من شريط التنقل أعلاه."
+              : "راجع التنبيه أعلاه لمعرفة السبب."}
+          </p>
+        </div>
+      )}
+    </div>
+  </main>
+  <Footer />
+</Base>
+
+<style>
+  .head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+
+  .head h1 {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 8px;
+  }
+
+  .head__date {
+    font-size: 0.72em;
+    color: var(--text-2);
+    font-weight: 500;
+  }
+
+  .head__sub {
+    margin: 5px 0 0;
+    font-size: 13px;
+    color: var(--text-3);
+  }
+
+  .daynav {
+    display: flex;
+    gap: 6px;
+  }
+
+  .daynav a {
+    padding: 7px 12px;
+    border-radius: var(--r-sm);
+    background: var(--ink-700);
+    border: 1px solid var(--line);
+    font-size: 12.5px;
+    color: var(--text-2);
+    transition: color 0.15s ease, border-color 0.15s ease;
+  }
+
+  .daynav a:hover {
+    color: var(--text-1);
+    border-color: var(--line-strong);
+  }
+
+  .empty {
+    padding: 34px 18px;
+    text-align: center;
+    background: var(--ink-700);
+    border: 1px dashed var(--line-strong);
+    border-radius: var(--r-lg);
+    color: var(--text-2);
+  }
+
+  .empty p:first-child {
+    font-weight: 600;
+    color: var(--text-1);
+    margin-bottom: 6px;
+  }
+</style>

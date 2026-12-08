@@ -1,0 +1,147 @@
+---
+import { readConfig } from "@shared/config";
+const cfg = readConfig();
+const year = new Date().getFullYear();
+
+const cols = [
+  {
+    title: "المباريات",
+    links: [
+      { href: "/", label: "مباريات اليوم" },
+      { href: "/matches/today/", label: "جدول اليوم" },
+      { href: "/competitions/", label: "البطولات" },
+      { href: "/teams/", label: "الفرق" },
+    ],
+  },
+  {
+    title: "الموقع",
+    links: [
+      { href: "/about/", label: "عن الموقع" },
+      { href: "/how-we-source-data/", label: "مصادر البيانات" },
+      { href: "/privacy/", label: "سياسة الخصوصية" },
+      { href: "/contact/", label: "اتصل بنا" },
+    ],
+  },
+];
+---
+
+<footer class="ftr">
+  <div class="wrap">
+    <div class="ftr__grid">
+      <div class="ftr__brand">
+        <p class="ftr__name">{cfg.brandNameAr}</p>
+        <p class="ftr__tag">
+          جدول مباريات ونتائج مباشرة بالعربية — سريع، بلا إعلانات، ومحدَّث تلقائياً.
+        </p>
+      </div>
+
+      {cols.map((c) => (
+        <nav class="ftr__col" aria-label={c.title}>
+          <p class="ftr__title">{c.title}</p>
+          <ul>
+            {c.links.map((l) => (
+              <li><a href={l.href}>{l.label}</a></li>
+            ))}
+          </ul>
+        </nav>
+      ))}
+    </div>
+
+    <p class="ftr__note">
+      {cfg.brandNameAr} موقع إعلامي يعرض مواعيد المباريات ونتائجها ومعلومات البث.
+      لا يستضيف الموقع أي محتوى مرئي ولا يبث أي مباراة. حقوق البث مملوكة للقنوات
+      المرخّصة وأصحاب الحقوق.
+    </p>
+
+    <div class="ftr__bar">
+      <span>© {year} {cfg.brandNameAr}</span>
+      <a href="/sitemap.xml">خريطة الموقع</a>
+    </div>
+  </div>
+</footer>
+
+<style>
+  .ftr {
+    flex: 0 0 auto;
+    margin-top: 40px;
+    border-top: 1px solid var(--line);
+    background: var(--ink-900);
+    padding-block: 34px 22px;
+    font-size: 13.5px;
+  }
+
+  .ftr__grid {
+    display: grid;
+    grid-template-columns: 1.6fr 1fr 1fr;
+    gap: 28px;
+  }
+
+  .ftr__name {
+    font-weight: 700;
+    font-size: 15px;
+    margin-bottom: 6px;
+  }
+
+  .ftr__tag {
+    color: var(--text-3);
+    font-size: 13px;
+    line-height: 1.6;
+    margin: 0;
+    max-width: 34ch;
+  }
+
+  .ftr__title {
+    font-weight: 600;
+    font-size: 13px;
+    color: var(--text-1);
+    margin-bottom: 10px;
+  }
+
+  .ftr__col ul {
+    display: grid;
+    gap: 7px;
+  }
+
+  .ftr__col a {
+    color: var(--text-3);
+    transition: color 0.15s ease;
+  }
+
+  .ftr__col a:hover {
+    color: var(--lime);
+  }
+
+  .ftr__note {
+    margin: 28px 0 0;
+    padding-top: 18px;
+    border-top: 1px solid var(--line);
+    color: var(--text-3);
+    font-size: 12px;
+    line-height: 1.7;
+    max-width: 80ch;
+  }
+
+  .ftr__bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 18px;
+    color: var(--text-3);
+    font-size: 12px;
+  }
+
+  .ftr__bar a:hover {
+    color: var(--lime);
+  }
+
+  @media (max-width: 720px) {
+    .ftr__grid {
+      grid-template-columns: 1fr 1fr;
+      gap: 22px;
+    }
+    .ftr__brand {
+      grid-column: 1 / -1;
+    }
+  }
+</style>

@@ -1,0 +1,226 @@
+---
+import Base from "../../layouts/Base.astro";
+import Header from "../../components/Header.astro";
+import Footer from "../../components/Footer.astro";
+import DemoBanner from "../../components/DemoBanner.astro";
+import MatchCard from "../../components/MatchCard.astro";
+import { getMatchesForDate, encodeMatchSlug, collectTeams } from "@shared/fixtures";
+import { competitionBySlug } from "@shared/competitions";
+import { readConfig } from "@shared/config";
+import { dayKeyFor, formatDateLong, tzLabel } from "@shared/format";
+import { resolveTz, tzQuery } from "../../lib/page";
+
+const cfg = readConfig();
+const tz = resolveTz(Astro.url);
+const slug = Astro.params.slug ?? "";
+
+const days = [1, 0, -1].map((d) => dayKeyFor(d as 1 | 0 | -1, tz));
+const results = await Promise.all(days.map((k) => getMatchesForDate(k, tz)));
+
+// Prefer the catalogue, but fall back to a competition that is actually in the
+// fixture window. Some competitions (a youth World Cup, for example) exist only
+// in the source and would otherwise 404 when clicked from their own match cards.
+let comp = competitionBySlug(slug);
+if (!comp) {
+  const present = results.flatMap((r) => r.matches).find((m) => m.competition.slug === slug);
+  if (!present) return Astro.redirect("/404/", 302);
+  comp = present.competition;
+}
+
+const sections = results
+  .map((r, i) => ({
+    dayKey: days[i],
+    origin: r.origin,
+    note: r.note,
+    matches: r.matches.filter((m) => m.competition.slug === slug),
+  }))
+  .filter((s) => s.matches.length > 0);
+
+const allMatches = sections.flatMap((s) => s.matches);
+const teams = collectTeams(allMatches).slice(0, 24);
+const origin = sections[0]?.origin ?? "seed";
+
+const title = `${comp.nameAr} — جدول المباريات والنتائج | ${cfg.brandNameAr}`;
+const description = `مباريات ${comp.nameAr} ونتائجها: ${allMatches.length > 0 ? `${allMatches.length} مباراة في الأيام القريبة، ` : ""}المواعيد والقنوات الناقلة بتوقيت ${tzLabel(tz)}.`;
+
+Astro.response.headers.set(
+  "cache-control",
+  "public, max-age=0, s-maxage=300, stale-while-revalidate=1800",
+);
+
+const site = cfg.siteUrl.replace(/\/$/, "");
+const canonicalPath = `/competitions/${slug}/`;
+
+const schema = {
+  "@context": "https://schema.org",
+  "@type": "CollectionPage",
+  name: title,
+  description,
+  url: site + canonicalPath,
+  inLanguage: "ar",
+  about: { "@type": "SportsOrganization", name: comp.nameAr, sport: "Soccer" },
+  mainEntity: {
+    "@type": "ItemList",
+    numberOfItems: allMatches.length,
+    itemListElement: allMatches.slice(0, 40).map((m, i) => ({
+      "@type": "ListItem",
+      position: i + 1,
+      url: `${site}/match/${encodeMatchSlug(m)}/`,
+      name: `${m.home.nameAr} ضد ${m.away.nameAr}`,
+    })),
+  },
+};
+
+const breadcrumbs = {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  itemListElement: [
+    { "@type": "ListItem", position: 1, name: "الرئيسية", item: site + "/" },
+    { "@type": "ListItem", position: 2, name: "البطولات", item: site + "/competitions/" },
+    { "@type": "ListItem", position: 3, name: comp.nameAr, item: site + canonicalPath },
+  ],
+};
+
+function dayHeading(key: string): string {
+  const today = dayKeyFor(0, tz);
+  if (key === today) return "مباريات اليوم";
+  const d = new Date(key + "T12:00:00Z");
+  const t = new Date(today + "T12:00:00Z");
+  const diff = Math.round((d.getTime() - t.getTime()) / 86400000);
+  if (diff === 1) return "مباريات الغد";
+  if (diff === -1) return "نتائج الأمس";
+  return formatDateLong(key + "T12:00:00Z", tz);
+}
+---
+
+<Base title={title} description={description} canonicalPath={canonicalPath} schema={[schema, breadcrumbs]}>
+  <Header />
+  <main class="main" id="main">
+    <div class="wrap stack">
+      <nav class="crumbs" aria-label="مسار التنقل">
+        <a href="/">الرئيسية</a>
+        <span aria-hidden="true">/</span>
+        <a href="/competitions/">البطولات</a>
+      </nav>
+
+      <div class="head">
+        <div>
+          <h1>{comp.nameAr}</h1>
+          <p class="head__sub">{/[A-Za-z]/.test(comp.name) ? `${comp.name} · ` : ""}{comp.areaAr}</p>
+        </div>
+        <a class="btn btn--ghost" href={`/matches/${dayKeyFor(0, tz)}/${tzQuery(tz)}`}>
+          كل مباريات اليوم
+        </a>
+      </div>
+
+      <DemoBanner origin={origin} note={sections[0]?.note} />
+
+      {sections.length === 0 ? (
+        <div class="empty">
+          <p>لا توجد مباريات لهذه البطولة في الأيام القريبة.</p>
+          <p class="small muted">قد تكون البطولة في فترة توقف بين المواسم.</p>
+        </div>
+      ) : (
+        sections.map((s) => (
+          <section aria-labelledby={`d-${s.dayKey}`}>
+            <div class="section-head">
+              <h2 id={`d-${s.dayKey}`}>{dayHeading(s.dayKey)}</h2>
+              <span class="chip num">{s.matches.length} مباراة</span>
+            </div>
+            <ul class="list">
+              {s.matches.map((m) => (
+                <li><MatchCard match={m} tz={tz} hideCompetition={true} /></li>
+              ))}
+            </ul>
+          </section>
+        ))
+      )}
+
+      {teams.length > 0 && (
+        <section aria-labelledby="teams-h">
+          <div class="section-head">
+            <h2 id="teams-h">فرق {comp.nameAr}</h2>
+          </div>
+          <ul class="teams">
+            {teams.map((t) => (
+              <li>
+                <a class="team" href={`/teams/${t.slug}/`}>{t.nameAr}</a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
+  </main>
+  <Footer />
+</Base>
+
+<style>
+  .crumbs {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 12.5px;
+    color: var(--text-3);
+  }
+  .crumbs a:hover {
+    color: var(--lime);
+  }
+
+  .head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+
+  .head__sub {
+    margin: 4px 0 0;
+    font-size: 12.5px;
+    color: var(--text-3);
+    direction: ltr;
+    text-align: start;
+  }
+
+  .list {
+    display: grid;
+    gap: 7px;
+  }
+
+  .empty {
+    padding: 34px 18px;
+    text-align: center;
+    background: var(--ink-700);
+    border: 1px dashed var(--line-strong);
+    border-radius: var(--r-lg);
+    color: var(--text-2);
+  }
+  .empty p:first-child {
+    font-weight: 600;
+    color: var(--text-1);
+    margin-bottom: 6px;
+  }
+
+  .teams {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .team {
+    display: inline-block;
+    padding: 6px 12px;
+    background: var(--ink-700);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    font-size: 12.5px;
+    color: var(--text-2);
+    transition: color 0.15s ease, border-color 0.15s ease;
+  }
+
+  .team:hover {
+    color: var(--text-1);
+    border-color: var(--line-strong);
+  }
+</style>

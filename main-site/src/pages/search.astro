@@ -1,0 +1,249 @@
+---
+import Base from "../layouts/Base.astro";
+import Header from "../components/Header.astro";
+import Footer from "../components/Footer.astro";
+import { getDayMatches, encodeMatchSlug } from "@shared/fixtures";
+import { getChannelById } from "@shared/channels";
+import { readConfig } from "@shared/config";
+import { formatTime, statusLabel, isLive, tzLabel } from "@shared/format";
+import { resolveTz } from "../lib/page";
+
+const cfg = readConfig();
+const tz = resolveTz(Astro.url);
+const days = await Promise.all([0, 1, -1].map((o) => getDayMatches(o as 0 | 1 | -1, tz)));
+const matches = days.flatMap((d) => d.matches);
+
+// Search is client-side over a bounded payload: no API cost per keystroke,
+// no index bloat, and it works instantly on mobile.
+const index = matches.map((m) => ({
+  id: encodeMatchSlug(m),
+  h: m.home.nameAr,
+  a: m.away.nameAr,
+  hl: m.home.name.toLowerCase(),
+  al: m.away.name.toLowerCase(),
+  c: m.competition.nameAr,
+  t: formatTime(m.utcDate, tz),
+  s: m.status === "FINISHED" && m.score.home != null ? `${m.score.home}-${m.score.away}` : "",
+  live: isLive(m.status),
+  st: statusLabel(m.status, m.minute),
+  ch: getChannelById(m.channelId)?.nameAr ?? m.channelLabel ?? "",
+}));
+
+const title = `بحث المباريات — ${cfg.brandNameAr}`;
+const description = `ابحث عن أي مباراة اليوم أو غداً أو بالأمس بالاسم العربي أو الإنجليزي، مع المواعيد والقنوات الناقلة بتوقيت ${tzLabel(tz)}.`;
+---
+
+<Base title={title} description={description} canonicalPath="/search/" noindex={true}>
+  <Header />
+  <main class="main" id="main">
+    <div class="wrap stack">
+      <div class="head">
+        <h1>بحث المباريات</h1>
+        <p class="muted small">اكتب اسم فريق أو بطولة. النتائج تشمل اليوم والأمس والغد.</p>
+      </div>
+
+      <div class="field">
+        <label class="visually-hidden" for="q">ابحث عن فريق أو بطولة</label>
+        <input
+          id="q"
+          type="search"
+          inputmode="search"
+          autocomplete="off"
+          placeholder="مثال: الهلال، ريال مدريد، الدوري المصري"
+          aria-describedby="q-help"
+        />
+        <p id="q-help" class="tiny muted" aria-live="polite" data-count></p>
+      </div>
+
+      <ul class="results" data-results>
+        {index.map((m) => (
+          <li data-item data-k={`${m.h} ${m.a} ${m.hl} ${m.al} ${m.c}`}>
+            <a class="row" href={`/match/${m.id}/`}>
+              <span class="row__teams">
+                <span class="row__h">{m.h}</span>
+                <span class="row__vs">ضد</span>
+                <span class="row__a">{m.a}</span>
+              </span>
+              <span class="row__meta">
+                <span class="row__comp">{m.c}</span>
+                {m.ch && <span class="row__ch">{m.ch}</span>}
+              </span>
+              <span class="row__time num" dir="ltr">
+                {m.s || m.t}
+              </span>
+              <span class:list={["row__st", { "is-live": m.live }]}>{m.st}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+
+      <div class="empty" data-empty hidden>
+        <p>لا توجد نتائج مطابقة.</p>
+        <p class="small muted">جرّب كتابة اسم الفريق فقط، أو تصفّح <a href="/">مباريات اليوم</a>.</p>
+      </div>
+    </div>
+  </main>
+  <Footer />
+</Base>
+
+<script>
+  const input = document.getElementById("q") as HTMLInputElement | null;
+  const items = Array.from(document.querySelectorAll<HTMLElement>("[data-item]"));
+  const empty = document.querySelector<HTMLElement>("[data-empty]");
+  const count = document.querySelector<HTMLElement>("[data-count]");
+
+  function norm(s: string): string {
+    return s
+      .toLowerCase()
+      .replace(/[\u064B-\u0652\u0670\u0640]/g, "") // harakat + tatweel
+      .replace(/[أإآٱ]/g, "ا")
+      .replace(/ى/g, "ي")
+      .replace(/ؤ/g, "و")
+      .replace(/ئ/g, "ي")
+      .replace(/ة/g, "ه")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  // Pre-normalise once so keystrokes stay cheap.
+  const haystack = items.map((el) => norm(el.getAttribute("data-k") ?? ""));
+
+  function run() {
+    const q = norm(input?.value ?? "");
+    let shown = 0;
+    items.forEach((el, i) => {
+      const hit = q === "" || haystack[i].includes(q);
+      (el as HTMLElement).hidden = !hit;
+      if (hit) shown++;
+    });
+    if (empty) empty.hidden = shown > 0 || q === "";
+    if (count) {
+      count.textContent = q === "" ? `${items.length} مباراة متاحة` : `${shown} نتيجة`;
+    }
+  }
+
+  input?.addEventListener("input", run);
+  run();
+</script>
+
+<style>
+  .head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .head p {
+    margin: 0;
+  }
+
+  .field {
+    display: grid;
+    gap: 6px;
+  }
+
+  .field input {
+    width: 100%;
+    min-height: 48px;
+    padding: 12px 16px;
+    border-radius: var(--r-md);
+    background: var(--ink-700);
+    border: 1px solid var(--line-strong);
+    color: var(--text-1);
+    font-size: 15px;
+    font-family: inherit;
+  }
+
+  .field input::placeholder {
+    color: var(--text-3);
+  }
+
+  .field input:focus {
+    border-color: var(--lime);
+    outline: none;
+  }
+
+  .results {
+    display: grid;
+    gap: 6px;
+  }
+
+  .row {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    grid-template-areas:
+      "teams time"
+      "meta st";
+    align-items: center;
+    gap: 4px 10px;
+    padding: 11px 13px;
+    background: var(--ink-700);
+    border: 1px solid var(--line);
+    border-radius: var(--r-md);
+  }
+
+  .row:hover {
+    border-color: var(--line-strong);
+    background: var(--ink-600);
+  }
+
+  .row__teams {
+    grid-area: teams;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    font-size: 13.5px;
+    font-weight: 500;
+  }
+
+  .row__vs {
+    color: var(--text-3);
+    font-size: 11px;
+    font-weight: 400;
+  }
+
+  .row__meta {
+    grid-area: meta;
+    display: flex;
+    gap: 8px;
+    font-size: 11px;
+    color: var(--text-3);
+  }
+
+  .row__time {
+    grid-area: time;
+    font-size: 14px;
+    font-weight: 700;
+  }
+
+  .row__st {
+    grid-area: st;
+    font-size: 11px;
+    color: var(--text-3);
+    text-align: end;
+  }
+
+  .row__st.is-live {
+    color: #FF8B9C;
+    font-weight: 700;
+  }
+
+  .empty {
+    padding: 30px 18px;
+    text-align: center;
+    background: var(--ink-700);
+    border: 1px dashed var(--line-strong);
+    border-radius: var(--r-lg);
+    color: var(--text-2);
+  }
+  .empty p:first-child {
+    font-weight: 600;
+    color: var(--text-1);
+    margin-bottom: 6px;
+  }
+  .empty a {
+    color: var(--lime);
+  }
+</style>

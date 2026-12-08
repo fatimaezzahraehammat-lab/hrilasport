@@ -1,0 +1,277 @@
+---
+import type { Match } from "@shared/types";
+import { encodeMatchSlug } from "@shared/fixtures";
+import { getChannelById } from "@shared/channels";
+import { crestSrc } from "@shared/logos";
+import { formatTime, statusLabel, isLive, DEFAULT_TZ } from "@shared/format";
+
+export interface Props {
+  match: Match;
+  tz?: string;
+  /** Hide the competition line when the list is already scoped to one. */
+  hideCompetition?: boolean;
+  /** Show the broadcast channel line. */
+  showChannel?: boolean;
+}
+
+const { match: m, tz = DEFAULT_TZ, hideCompetition = false, showChannel = true } = Astro.props;
+
+const slug = encodeMatchSlug(m);
+const channel = getChannelById(m.channelId);
+const channelNameAr = channel?.nameAr ?? m.channelLabel ?? null;
+const live = isLive(m.status);
+const finished = m.status === "FINISHED";
+const hasScore = m.score.home != null && m.score.away != null;
+const notStarted = !hasScore && !live;
+
+function initials(name: string): string {
+  const first = name.trim().split(/\s+/)[0] ?? "";
+  return first.slice(0, 1);
+}
+
+const homeWin = finished && hasScore && (m.score.home ?? 0) > (m.score.away ?? 0);
+const awayWin = finished && hasScore && (m.score.away ?? 0) > (m.score.home ?? 0);
+---
+
+<a
+  class:list={["mc", { "mc--live": live, "mc--done": finished }]}
+  href={`/match/${slug}/`}
+>
+  <div class="mc__team mc__team--home">
+    <span class="mc__name" class:list={{ "mc__name--win": homeWin }}>{m.home.nameAr}</span>
+    <span class="mc__crest" aria-hidden="true">
+      {m.home.crest ? (
+        <img src={crestSrc(m.home.crest)} alt="" width="34" height="34" loading="lazy" decoding="async" />
+      ) : (
+        <span class="mc__initials">{initials(m.home.nameAr)}</span>
+      )}
+    </span>
+  </div>
+
+  <div class="mc__mid">
+    {hasScore ? (
+      <span class="mc__score num" dir="ltr">
+        <span class:list={{ "mc__goal--win": homeWin }}>{m.score.home}</span>
+        <span class="mc__sep">-</span>
+        <span class:list={{ "mc__goal--win": awayWin }}>{m.score.away}</span>
+      </span>
+    ) : (
+      <span class="mc__time num">{formatTime(m.utcDate, tz)}</span>
+    )}
+
+    {live ? (
+      <span class="mc__state mc__state--live">
+        <span class="dot dot--pulse"></span>
+        <span class="num">{statusLabel(m.status, m.minute)}</span>
+      </span>
+    ) : (
+      <span class="mc__state">{statusLabel(m.status, m.minute)}</span>
+    )}
+  </div>
+
+  <div class="mc__team mc__team--away">
+    <span class="mc__crest" aria-hidden="true">
+      {m.away.crest ? (
+        <img src={crestSrc(m.away.crest)} alt="" width="34" height="34" loading="lazy" decoding="async" />
+      ) : (
+        <span class="mc__initials">{initials(m.away.nameAr)}</span>
+      )}
+    </span>
+    <span class="mc__name" class:list={{ "mc__name--win": awayWin }}>{m.away.nameAr}</span>
+  </div>
+
+  {
+    (!hideCompetition || showChannel) && (
+      <div class="mc__meta">
+        {!hideCompetition && <span class="mc__comp">{m.competition.nameAr}</span>}
+        {showChannel && channelNameAr && (
+          <span class="mc__chan">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <rect x="2.5" y="6" width="19" height="12.5" rx="2.2" stroke="currentColor" stroke-width="1.6" />
+              <path d="M8 6l1.6-2.5h4.8L16 6" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
+            </svg>
+            {channelNameAr}
+          </span>
+        )}
+      </div>
+    )
+  }
+</a>
+
+<style>
+  .mc {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    grid-template-areas:
+      "home mid away"
+      "meta meta meta";
+    align-items: center;
+    gap: 10px 8px;
+    padding: 14px 14px 12px;
+    background: var(--ink-700);
+    border: 1px solid var(--line);
+    border-radius: var(--r-md);
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+  }
+
+  .mc:hover {
+    border-color: var(--line-strong);
+    background: var(--ink-600);
+  }
+
+  .mc--live {
+    border-inline-start: 3px solid var(--live);
+    padding-inline-start: 12px;
+  }
+
+  .mc__team {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-width: 0;
+  }
+
+  .mc__team--home {
+    grid-area: home;
+    justify-content: flex-start;
+  }
+
+  .mc__team--away {
+    grid-area: away;
+    justify-content: flex-end;
+    text-align: end;
+  }
+
+  .mc__name {
+    font-size: 14px;
+    font-weight: 500;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .mc__name--win {
+    font-weight: 700;
+  }
+
+  .mc__crest {
+    flex: 0 0 auto;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: var(--ink-500);
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+  }
+
+  .mc__crest img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    padding: 3px;
+  }
+
+  .mc__initials {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-2);
+    letter-spacing: 0.02em;
+  }
+
+  .mc__mid {
+    grid-area: mid;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    min-width: 62px;
+    padding-inline: 4px;
+  }
+
+  .mc__score {
+    display: inline-flex;
+    /* The home team sits on the right in RTL, so its goals must sit on the
+       right of the dash too. Reversing the flex axis keeps the DOM order
+       home -> away (correct for screen readers) while matching the visual
+       convention used by the source. */
+    flex-direction: row-reverse;
+    align-items: center;
+    gap: 5px;
+    font-size: 20px;
+    font-weight: 700;
+    line-height: 1.1;
+    direction: ltr;
+  }
+
+  .mc__goal--win {
+    color: var(--text-1);
+  }
+
+  .mc__sep {
+    color: var(--text-3);
+    font-weight: 400;
+  }
+
+  .mc__time {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text-1);
+  }
+
+  .mc__state {
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--text-3);
+    white-space: nowrap;
+  }
+
+  .mc__state--live {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    color: #FF8B9C;
+    font-weight: 700;
+  }
+
+  .mc__meta {
+    grid-area: meta;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding-top: 9px;
+    border-top: 1px solid var(--line);
+    font-size: 11.5px;
+    color: var(--text-3);
+  }
+
+  .mc__comp,
+  .mc__chan {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .mc__chan {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    color: var(--text-2);
+    flex: 0 0 auto;
+  }
+
+  @media (max-width: 420px) {
+    .mc__name {
+      font-size: 13px;
+    }
+    .mc__crest {
+      width: 30px;
+      height: 30px;
+    }
+    .mc__score {
+      font-size: 18px;
+    }
+  }
+</style>

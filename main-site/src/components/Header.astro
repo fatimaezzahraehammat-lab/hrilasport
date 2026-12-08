@@ -1,0 +1,158 @@
+---
+import { readConfig } from "@shared/config";
+import TimezonePicker from "./TimezonePicker.astro";
+import { isValidTz, DEFAULT_TZ } from "@shared/format";
+const cfg = readConfig();
+
+const tzParam = Astro.url.searchParams.get("tz");
+const currentTz = isValidTz(tzParam) ? tzParam : DEFAULT_TZ;
+
+interface NavItem { href: string; label: string; }
+const navBase: NavItem[] = [
+  { href: "/", label: "الرئيسية" },
+  { href: "/competitions/", label: "البطولات" },
+  { href: "/teams/", label: "الفرق" },
+  { href: "/search/", label: "بحث" },
+];
+const tzSuffix = currentTz === DEFAULT_TZ ? "" : `?tz=${encodeURIComponent(currentTz)}`;
+const nav: NavItem[] = navBase.map((n) => ({ ...n, href: n.href + tzSuffix }));
+
+const path = Astro.url.pathname;
+function active(href: string): boolean {
+  if (href === "/") return path === "/";
+  return path.startsWith(href.replace(/\/$/, ""));
+}
+---
+
+<header class="hdr">
+  <div class="wrap hdr__inner">
+    <a class="brand" href="/">
+      <span class="brand__mark" aria-hidden="true">
+        <svg viewBox="0 0 32 32" width="26" height="26" fill="none">
+          <circle cx="16" cy="16" r="14" stroke="currentColor" stroke-width="2.2" />
+          <path d="M16 8.5l4.2 3.1-1.6 5h-5.2l-1.6-5L16 8.5z" fill="currentColor" />
+          <path d="M16 24.5v-4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />
+        </svg>
+      </span>
+      <span class="brand__text">
+        <span class="brand__ar">{cfg.brandNameAr}</span>
+        <span class="brand__en">{cfg.brandName}</span>
+      </span>
+    </a>
+
+    <nav class="nav" aria-label="التنقل الرئيسي">
+      <ul class="nav__list">
+        {nav.map((n) => (
+          <li>
+            <a
+              href={n.href}
+              class:list={["nav__link", { "is-active": active(n.href) }]}
+              aria-current={active(n.href) ? "page" : undefined}
+            >{n.label}</a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+
+    <TimezonePicker current={currentTz} />
+  </div>
+</header>
+
+<style>
+  .hdr {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    background: rgba(11, 18, 32, 0.86);
+    backdrop-filter: saturate(140%) blur(10px);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .hdr__inner {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    min-height: 60px;
+  }
+
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    flex: 0 0 auto;
+  }
+
+  .brand__mark {
+    color: var(--lime);
+    display: grid;
+    place-items: center;
+  }
+
+  .brand__text {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.05;
+  }
+
+  .brand__ar {
+    font-weight: 700;
+    font-size: 16px;
+    letter-spacing: -0.01em;
+  }
+
+  .brand__en {
+    font-size: 10px;
+    color: var(--text-3);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    font-weight: 500;
+  }
+
+  .nav {
+    margin-inline-start: auto;
+    min-width: 0;
+  }
+
+  .nav__list {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .nav__list::-webkit-scrollbar {
+    display: none;
+  }
+
+  .nav__link {
+    display: inline-block;
+    padding: 8px 12px;
+    border-radius: var(--r-sm);
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--text-2);
+    white-space: nowrap;
+    transition: color 0.15s ease, background-color 0.15s ease;
+  }
+
+  .nav__link:hover {
+    color: var(--text-1);
+    background: var(--ink-700);
+  }
+
+  .nav__link.is-active {
+    color: var(--text-1);
+    background: var(--ink-600);
+  }
+
+  @media (max-width: 520px) {
+    .brand__en {
+      display: none;
+    }
+    .nav__link {
+      padding: 8px 10px;
+      font-size: 13px;
+    }
+  }
+</style>

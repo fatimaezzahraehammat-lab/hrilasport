@@ -1,0 +1,16 @@
+---
+import Base from "../layouts/Base.astro";
+import { readConfig } from "@shared/config";
+
+const cfg = readConfig();
+---
+
+<Base title={`الصفحة غير موجودة — ${cfg.brandNameAr}`} description="الصفحة المطلوبة غير متوفرة في منصة المشاهدة." canonicalPath="/404/">
+  <article>
+    <header class="head">
+      <h1>الصفحة غير موجودة</h1>
+      <p class="muted small">هذا المسار لا يخصّ المنصة.</p>
+    </header>
+    <a class="btn btn--primary btn--block" href="/">العودة إلى المنصة</a>
+  </article>
+</Base>

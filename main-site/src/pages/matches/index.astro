@@ -1,0 +1,7 @@
+---
+import { dayKeyFor } from "@shared/format";
+import { resolveTz, tzQuery } from "../../lib/page";
+
+const tz = resolveTz(Astro.url);
+return Astro.redirect(`/matches/${dayKeyFor(0, tz)}/${tzQuery(tz)}`, 302);
+---

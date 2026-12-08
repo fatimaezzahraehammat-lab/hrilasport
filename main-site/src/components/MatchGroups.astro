@@ -1,0 +1,76 @@
+---
+import type { Match } from "@shared/types";
+import MatchCard from "./MatchCard.astro";
+import type { CompGroup } from "../lib/page";
+
+export interface Props {
+  groups: CompGroup[];
+  tz: string;
+  /** Hide the competition heading (used on competition pages). */
+  hideCompHeading?: boolean;
+}
+
+const { groups, tz, hideCompHeading = false } = Astro.props;
+---
+
+<div class="groups">
+  {groups.map((g) => (
+    <section class="grp" aria-labelledby={`c-${g.slug}`}>
+      {!hideCompHeading && (
+        <header class="grp__head">
+          <h3 id={`c-${g.slug}`}>
+            <a href={`/competitions/${g.slug}/`} class="grp__link">{g.nameAr}</a>
+          </h3>
+          <span class="grp__count">
+            {g.liveCount > 0 ? (
+              <span class="chip chip--live">
+                <span class="dot dot--pulse"></span>
+                {g.liveCount} مباشر
+              </span>
+            ) : (
+              <span class="chip num">{g.matches.length} مباراة</span>
+            )}
+          </span>
+        </header>
+      )}
+      <ul class="grp__list">
+        {g.matches.map((m: Match) => (
+          <li><MatchCard match={m} tz={tz} hideCompetition={true} /></li>
+        ))}
+      </ul>
+    </section>
+  ))}
+</div>
+
+<style>
+  .groups {
+    display: grid;
+    gap: 22px;
+  }
+
+  .grp__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 9px;
+  }
+
+  .grp__head h3 {
+    font-size: 14.5px;
+    font-weight: 600;
+  }
+
+  .grp__link:hover {
+    color: var(--lime);
+  }
+
+  .grp__list {
+    display: grid;
+    gap: 7px;
+  }
+
+  .grp__count {
+    flex: 0 0 auto;
+  }
+</style>

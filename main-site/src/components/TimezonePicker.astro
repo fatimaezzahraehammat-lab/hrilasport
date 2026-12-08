@@ -1,0 +1,106 @@
+---
+import { TIMEZONES, DEFAULT_TZ } from "@shared/format";
+
+export interface Props {
+  /** Currently applied timezone. */
+  current?: string;
+  /** Compact variant for the header. */
+  compact?: boolean;
+}
+const { current = DEFAULT_TZ, compact = true } = Astro.props;
+---
+
+<div class:list={["tzpick", { "tzpick--compact": compact }]}>
+  <label class="tzpick__label" for="tz-select">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.7" />
+      <path d="M3 12h18M12 3c2.6 2.6 2.6 15.4 0 18M12 3c-2.6 2.6-2.6 15.4 0 18" stroke="currentColor" stroke-width="1.4" />
+    </svg>
+    <span class="visually-hidden">تغيير التوقيت</span>
+  </label>
+  <select id="tz-select" class="tzpick__select" data-tz-select aria-label="تغيير التوقيت">
+    {TIMEZONES.map((t) => (
+      <option value={t.id} selected={t.id === current}>{t.labelAr}</option>
+    ))}
+  </select>
+</div>
+
+<script>
+  const select = document.querySelector<HTMLSelectElement>("[data-tz-select]");
+  if (select) {
+    select.addEventListener("change", () => {
+      const tz = select.value;
+      const url = new URL(window.location.href);
+      if (tz === "Asia/Riyadh") url.searchParams.delete("tz");
+      else url.searchParams.set("tz", tz);
+      // Remember the choice so the first visit on later days respects it.
+      try {
+        localStorage.setItem("hrila:tz", tz);
+      } catch {}
+      window.location.assign(url.pathname + url.search + url.hash);
+    });
+
+    // Apply a previously chosen timezone only when the URL has no explicit one,
+    // so shared links always show what the sender saw.
+    try {
+      const saved = localStorage.getItem("hrila:tz");
+      const url = new URL(window.location.href);
+      if (saved && !url.searchParams.has("tz") && saved !== "Asia/Riyadh") {
+        url.searchParams.set("tz", saved);
+        window.location.replace(url.pathname + url.search + url.hash);
+      }
+    } catch {}
+  }
+</script>
+
+<style>
+  .tzpick {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    border: 1px solid var(--line);
+    background: var(--ink-700);
+    border-radius: var(--r-sm);
+    padding-inline: 8px 4px;
+    color: var(--text-3);
+  }
+
+  .tzpick__label {
+    display: grid;
+    place-items: center;
+    color: var(--text-3);
+  }
+
+  .tzpick__select {
+    appearance: none;
+    background: transparent;
+    border: 0;
+    color: var(--text-2);
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 500;
+    padding: 7px 4px;
+    cursor: pointer;
+    max-width: 108px;
+  }
+
+  .tzpick__select:focus-visible {
+    outline: 2px solid var(--lime);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+
+  .tzpick__select option {
+    background: var(--ink-700);
+    color: var(--text-1);
+  }
+
+  @media (max-width: 520px) {
+    .tzpick--compact .tzpick__label {
+      display: none;
+    }
+    .tzpick {
+      padding-inline: 4px;
+    }
+  }
+</style>
