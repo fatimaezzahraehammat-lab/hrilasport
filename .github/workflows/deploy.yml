@@ -1,0 +1,56 @@
+name: Deploy to Cloudflare Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: pages-deploy
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            main-site/package-lock.json
+            watch-site/package-lock.json
+
+      - name: Install main site deps
+        working-directory: main-site
+        run: npm ci
+
+      - name: Build main site
+        working-directory: main-site
+        run: npm run build:only
+
+      - name: Install watch site deps
+        working-directory: watch-site
+        run: npm ci
+
+      - name: Build watch site
+        working-directory: watch-site
+        run: npm run build
+
+      - name: Deploy main site
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: main-site
+          command: pages deploy dist --project-name hrilasport --branch main
+
+      - name: Deploy watch site
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: watch-site
+          command: pages deploy dist --project-name hrilasport-watch --branch main
