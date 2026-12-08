@@ -2,14 +2,15 @@
 import Base from "../../layouts/Base.astro";
 import WatchPlayer from "../../components/WatchPlayer.astro";
 import { readConfig } from "@shared/config";
-import { CHANNELS, getChannelById, getChannelBySlug } from "@shared/channels";
+import { getChannelById, getChannelBySlug } from "@shared/channels";
+import { getDayMatches, encodeMatchSlug } from "@shared/fixtures";
+import { formatTime, DEFAULT_TZ, tzLabel } from "@shared/format";
 
-export const prerender = true;
+// Server-rendered so the fixture list under the player stays current.
+export const prerender = false;
 
-export async function getStaticPaths() {
-  return CHANNELS.map((c) => ({ params: { slug: c.slug } }));
-}
-
+const cfg = readConfig();
+const site = (Astro.site?.href ?? cfg.watchUrl).replace(/\/$/, "");
 const { slug } = Astro.params;
 const channel = getChannelBySlug(slug ?? "") ?? getChannelById(slug ?? "");
 
@@ -17,18 +18,136 @@ if (!channel) {
   return Astro.rewrite("/404/");
 }
 
-const cfg = readConfig();
+const today = await getDayMatches(0, DEFAULT_TZ);
+const onChannel = today.matches.filter((m) => m.channelId === channel.id).slice(0, 10);
 
-const title = `${channel.nameAr} — صفحة المشاهدة | ${cfg.brandNameAr}`;
+const title = `${channel.nameAr} بث مباشر — مباريات اليوم على القناة | ${cfg.brandNameAr}`;
+const description = `مشاهدة قناة ${channel.nameAr} (${channel.name}) بث مباشر، ومباريات اليوم التي تُنقل عليها ضمن مختلف البطولات — ${cfg.brandNameAr}.`;
+const canonicalPath = `/channels/${channel.slug}/`;
+
+const schema = [
+  {
+    "@context": "https://schema.org",
+    "@type": "BroadcastService",
+    name: channel.nameAr,
+    alternateName: channel.name,
+    url: site + canonicalPath,
+    inLanguage: "ar",
+    areaServed: "MENA",
+  },
+  {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "مباريات اليوم", item: `${site}/` },
+      { "@type": "ListItem", position: 2, name: "القنوات", item: `${site}/channels/` },
+      { "@type": "ListItem", position: 3, name: channel.nameAr, item: site + canonicalPath },
+    ],
+  },
+];
 ---
 
-<Base title={title} description={`مشاهدة مباريات البطولات على قناة ${channel.nameAr} عبر منصة ${cfg.brandNameAr}.`} canonicalPath={`/channels/${channel.slug}/`}>
+<Base title={title} description={description} canonicalPath={canonicalPath} schema={schema}>
   <article>
+    <nav class="crumbs small muted" aria-label="مسار التنقل">
+      <a href="/">مباريات اليوم</a>
+      <span aria-hidden="true">/</span>
+      <a href="/channels/">القنوات</a>
+    </nav>
+
     <header class="head">
-      <h1>{channel.nameAr}</h1>
-      <p class="muted small">{channel.name}</p>
-      <p class="muted small">صفحة قناة دائمة — مشاركة الرابط مع أي متابع.</p>
+      <h1>{channel.nameAr} بث مباشر</h1>
+      <p class="muted small">{channel.name} · صفحة قناة دائمة — شارك الرابط مع أي متابع.</p>
     </header>
+
     <WatchPlayer channelId={channel.id} />
+
+    <section aria-labelledby="on-h">
+      <div class="sec-head">
+        <h2 id="on-h">مباريات اليوم على {channel.nameAr}</h2>
+        <span class="chip small num">{onChannel.length}</span>
+      </div>
+      {onChannel.length > 0 ? (
+        <ul class="list">
+          {onChannel.map((m) => (
+            <li>
+              <a class="row" href={`/watch/${encodeURIComponent(encodeMatchSlug(m))}/`}>
+                <span class="row__teams">{m.home.nameAr} — {m.away.nameAr}</span>
+                <span class="row__meta small muted">
+                  {m.competition.nameAr} · <span class="num">{formatTime(m.utcDate, DEFAULT_TZ)}</span> بتوقيت
+                  {tzLabel(DEFAULT_TZ)}
+                </span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p class="small muted">
+          لا توجد مباريات معلنة على هذه القناة اليوم. <a class="link" href="/">راجع جدول اليوم</a>.
+        </p>
+      )}
+    </section>
+
+    <p class="small muted">
+      <a class="link" href="/channels/">كل القنوات</a>
+    </p>
   </article>
 </Base>
+
+<style>
+  .crumbs {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 12.5px;
+  }
+  .crumbs a:hover {
+    color: var(--lime);
+  }
+  .head h1 {
+    font-size: clamp(1.15rem, 1rem + 0.8vw, 1.5rem);
+  }
+  .sec-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  .sec-head h2 {
+    font-size: 1.02rem;
+  }
+  .list {
+    display: grid;
+    gap: 6px;
+  }
+  .row {
+    display: grid;
+    gap: 2px;
+    padding: 10px 12px;
+    background: var(--ink-700);
+    border: 1px solid var(--line);
+    border-radius: var(--r-md);
+  }
+  .row:hover {
+    border-color: var(--line-strong);
+    background: var(--ink-600);
+  }
+  .row__teams {
+    font-size: 13.5px;
+    font-weight: 600;
+  }
+  .row__meta {
+    font-size: 11.5px;
+  }
+  .chip {
+    padding: 2px 9px;
+    border-radius: 999px;
+    background: var(--ink-700);
+    border: 1px solid var(--line);
+    color: var(--text-2);
+  }
+  .link {
+    color: var(--lime);
+    font-weight: 600;
+  }
+</style>

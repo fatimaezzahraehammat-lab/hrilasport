@@ -1,0 +1,66 @@
+import type { APIRoute } from "astro";
+import { readConfig } from "@shared/config";
+import { getDayMatches, encodeMatchSlug } from "@shared/fixtures";
+import { CHANNELS } from "@shared/channels";
+import { dayKeyFor, DEFAULT_TZ, type DayOffset } from "@shared/format";
+
+/**
+ * Dynamic sitemap for the watch platform.
+ *
+ * Scope is bounded on purpose: the channel hubs plus the three days the source
+ * publishes. Older match URLs 404 by design, so listing them would only send
+ * Googlebot to dead pages.
+ */
+export const GET: APIRoute = async ({ site }) => {
+  const cfg = readConfig();
+  const origin = (site?.href ?? cfg.watchUrl).replace(/\/$/, "");
+  const lastmod = new Date().toISOString();
+
+  type Entry = { loc: string; changefreq: string; priority: string };
+  const entries: Entry[] = [];
+
+  entries.push({ loc: `${origin}/`, changefreq: "hourly", priority: "1.0" });
+  entries.push({ loc: `${origin}/channels/`, changefreq: "weekly", priority: "0.6" });
+
+  for (const c of CHANNELS) {
+    entries.push({ loc: `${origin}/channels/${c.slug}/`, changefreq: "daily", priority: "0.7" });
+  }
+
+  for (const offset of [-1, 0, 1] as DayOffset[]) {
+    try {
+      const { matches } = await getDayMatches(offset, DEFAULT_TZ);
+      for (const m of matches) {
+        entries.push({
+          loc: `${origin}/watch/${encodeURIComponent(encodeMatchSlug(m))}/`,
+          changefreq: offset === 0 ? "hourly" : offset < 0 ? "daily" : "daily",
+          priority: offset === 0 ? "0.8" : "0.6",
+        });
+      }
+    } catch {
+      // A data outage must not break the sitemap.
+    }
+  }
+
+  const todayKey = dayKeyFor(0, DEFAULT_TZ);
+  const body = `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${entries
+  .map(
+    (e) => `  <url>
+    <loc>${e.loc}</loc>
+    <lastmod>${lastmod}</lastmod>
+    <changefreq>${e.changefreq}</changefreq>
+    <priority>${e.priority}</priority>
+  </url>`,
+  )
+  .join("\n")}
+</urlset>
+<!-- day ${todayKey} -->`;
+
+  return new Response(body, {
+    headers: {
+      "content-type": "application/xml; charset=utf-8",
+      "cache-control": "public, max-age=0, s-maxage=1800, stale-while-revalidate=3600",
+    },
+  });
+};

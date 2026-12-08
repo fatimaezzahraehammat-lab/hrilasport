@@ -9,6 +9,7 @@ import {
   DEFAULT_TZ,
   dayKeyFor,
   dayLabel,
+  formatDateTitle,
   formatTime,
   isLive,
   statusLabel,
@@ -32,7 +33,37 @@ const dayTabs: { offset: -1 | 0 | 1; href: string; label: string }[] = [
   { offset: 1, href: "/?day=tomorrow", label: dayLabel(1) },
 ];
 
-const title = `${dayLabel(offset)} — ${cfg.brandNameAr}`;
+const cfgSite = (Astro.site?.href ?? cfg.watchUrl).replace(/\/$/, "");
+const dateTitle = formatDateTitle(sorted[0]?.utcDate ?? new Date().toISOString(), DEFAULT_TZ);
+
+const title =
+  offset === 0
+    ? `${dayLabel(0)} ${dateTitle} — جدول المباريات والقنوات الناقلة بث مباشر | ${cfg.brandNameAr}`
+    : `${dayLabel(offset)} ${dateTitle} — جدول المباريات والقنوات الناقلة | ${cfg.brandNameAr}`;
+
+const liveCount = sorted.filter((m) => isLive(m.status)).length;
+const description =
+  `${dayLabel(offset)} ${dateTitle} بتوقيت ${tzLabel(DEFAULT_TZ)}: ${sorted.length} مباراة${liveCount ? ` منها ${liveCount} جارية الآن` : ""}.` +
+  " المواعيد، النتيجة المباشرة، والقناة الناقلة لكل مباراة، مع رابط مشاهدة لكل لقاء.";
+
+const schema = {
+  "@context": "https://schema.org",
+  "@type": "CollectionPage",
+  name: title,
+  description,
+  url: `${cfgSite}/`,
+  inLanguage: "ar",
+  mainEntity: {
+    "@type": "ItemList",
+    numberOfItems: sorted.length,
+    itemListElement: sorted.slice(0, 30).map((m, i) => ({
+      "@type": "ListItem",
+      position: i + 1,
+      url: `${cfgSite}/watch/${encodeURIComponent(encodeMatchSlug(m))}/`,
+      name: `${m.home.nameAr} ضد ${m.away.nameAr}`,
+    })),
+  },
+};
 
 function initials(name: string): string {
   const first = name.trim().split(/\s+/)[0] ?? "";
@@ -56,7 +87,7 @@ function rows(list: Match[]) {
 const items = rows(sorted);
 ---
 
-<Base title={title} description={`${dayLabel(offset)} ومواعيدها بتوقيت الرياض والقنوات الناقلة — ${cfg.brandNameAr}.`} canonicalPath="/">
+<Base title={title} description={description} canonicalPath="/" schema={schema}>
   <section class="schedule">
     <header class="schedule__head">
       <div>

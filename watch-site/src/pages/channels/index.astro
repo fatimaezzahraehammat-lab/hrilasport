@@ -9,6 +9,26 @@ for (const c of CHANNELS) {
   const g = c.group || "streaming";
   (groups[g] ||= []).push(c);
 }
+const site = (Astro.site?.href ?? cfg.watchUrl).replace(/\/$/, "");
+
+const schema = {
+  "@context": "https://schema.org",
+  "@type": "CollectionPage",
+  name: `القنوات الرياضية — ${cfg.brandNameAr}`,
+  url: `${site}/channels/`,
+  inLanguage: "ar",
+  mainEntity: {
+    "@type": "ItemList",
+    numberOfItems: CHANNELS.length,
+    itemListElement: CHANNELS.map((c, i) => ({
+      "@type": "ListItem",
+      position: i + 1,
+      url: `${site}/channels/${c.slug}/`,
+      name: c.nameAr,
+    })),
+  },
+};
+
 const groupLabels: Record<string, string> = {
   premium: "باقات مميزة",
   extra: "إضافية",
@@ -17,11 +37,19 @@ const groupLabels: Record<string, string> = {
 };
 ---
 
-<Base title={`القنوات — ${cfg.brandNameAr}`} description={`قنوات المشاهدة المتاحة في منصة ${cfg.brandNameAr}.`} canonicalPath="/channels/">
+<Base
+  title={`القنوات الرياضية بث مباشر — بي إن سبورت وأون سبورت | ${cfg.brandNameAr}`}
+  description={`دليل القنوات الرياضية على ${cfg.brandNameAr}: بي إن سبورت HD، بي إن سبورت إكسترا، أون سبورت، الرياضية المغربية وستارزبلاي، مع صفحة مشاهدة دائمة لكل قناة.`}
+  canonicalPath="/channels/"
+  schema={schema}
+>
   <article>
     <header class="head">
-      <h1>القنوات</h1>
-      <p class="muted small">صفحات القنوات الدائمة للمنصة.</p>
+      <h1>القنوات الرياضية</h1>
+      <p class="muted small">
+        لكل قناة صفحة دائمة تعرض المشغّل ومباريات اليوم المنقولة عليها.
+        <a class="link" href="/">جدول مباريات اليوم</a>
+      </p>
     </header>
     {Object.entries(groups).map(([g, list]) => (
       <section>
@@ -44,3 +72,10 @@ const groupLabels: Record<string, string> = {
     </p>
   </article>
 </Base>
+
+<style>
+  .link {
+    color: var(--lime);
+    font-weight: 600;
+  }
+</style>

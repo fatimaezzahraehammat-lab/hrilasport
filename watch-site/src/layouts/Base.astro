@@ -5,23 +5,50 @@ import { readConfig } from "@shared/config";
 export interface Props {
   title: string;
   description: string;
+  /** Path only, e.g. "/channels/bein-sports-hd-1/". */
   canonicalPath: string;
   noindex?: boolean;
+  ogType?: "website" | "article";
+  /** One or more extra JSON-LD objects for this page. */
+  schema?: Record<string, any> | Record<string, any>[];
 }
 
-const { title, description, canonicalPath, noindex = false } = Astro.props;
-const cfg = readConfig();
-const site = Astro.site?.href.replace(/\/$/, "") ?? cfg.siteUrl.replace(/\/$/, "");
-const canonical = site + canonicalPath;
+const { title, description, canonicalPath, noindex = false, ogType = "website", schema } =
+  Astro.props;
 
-const schema: Record<string, any> | null = {
-  "@context": "https://schema.org",
-  "@type": "WebPage",
-  name: title,
-  description,
-  url: canonical,
-  inLanguage: "ar",
-};
+const cfg = readConfig();
+const site = Astro.site?.href.replace(/\/$/, "") ?? cfg.watchUrl.replace(/\/$/, "");
+const canonical = site + (canonicalPath.startsWith("/") ? canonicalPath : `/${canonicalPath}`);
+const image = `${site}/og-default.png`;
+
+const schemas: Record<string, any>[] = [
+  {
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    name: cfg.brandNameAr,
+    alternateName: cfg.brandName,
+    url: `${site}/`,
+    logo: `${site}/icon-512.png`,
+  },
+  {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    name: cfg.brandNameAr,
+    alternateName: cfg.brandName,
+    url: `${site}/`,
+    inLanguage: "ar",
+  },
+  {
+    "@context": "https://schema.org",
+    "@type": "WebPage",
+    name: title,
+    description,
+    url: canonical,
+    inLanguage: "ar",
+    isPartOf: { "@type": "WebSite", url: `${site}/` },
+  },
+];
+if (schema) schemas.push(...(Array.isArray(schema) ? schema : [schema]));
 ---
 
 <!doctype html>
@@ -32,21 +59,36 @@ const schema: Record<string, any> | null = {
     <title>{title}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
-    <meta name="robots" content={noindex ? "noindex, follow" : "index, follow"} />
+    {
+      noindex ? (
+        <meta name="robots" content="noindex, follow" />
+      ) : (
+        <meta
+          name="robots"
+          content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1"
+        />
+      )
+    }
     <meta name="theme-color" content="#0b1220" />
     <meta name="color-scheme" content="dark" />
     <meta property="og:locale" content="ar_AR" />
-    <meta property="og:type" content="website" />
+    <meta property="og:type" content={ogType} />
     <meta property="og:site_name" content={cfg.brandNameAr} />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
-    <meta name="twitter:card" content="summary" />
+    <meta property="og:image" content={image} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content={title} />
     <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={image} />
+    <link rel="alternate" hreflang="ar" href={canonical} />
+    <link rel="alternate" hreflang="x-default" href={canonical} />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="manifest" href="/manifest.webmanifest" />
-    <script type="application/ld+json" set:html={JSON.stringify(schema)} />
+    {schemas.map((s) => <script type="application/ld+json" set:html={JSON.stringify(s)} />)}
   </head>
   <body>
     <a class="skip" href="#main">تخطَّ إلى المحتوى</a>
