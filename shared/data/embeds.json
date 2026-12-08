@@ -8,6 +8,86 @@
       "labelAr": "بث",
       "label": "https://27.shootinggames1.com/albaplayer/bein-sports-hd-1/",
       "authorized": true
+    },
+    {
+      "channelId": "bein-hd-2",
+      "embedUrl": "https://27.shootinggames1.com/albaplayer/bein-sports-hd-2/",
+      "quality": "1080p",
+      "labelAr": "بث",
+      "label": "https://27.shootinggames1.com/albaplayer/bein-sports-hd-2/",
+      "authorized": true
+    },
+    {
+      "channelId": "bein-hd-3",
+      "embedUrl": "https://27.shootinggames1.com/albaplayer/bein-sports-hd-3/",
+      "quality": "1080p",
+      "labelAr": "بث",
+      "label": "https://27.shootinggames1.com/albaplayer/bein-sports-hd-3/",
+      "authorized": true
+    },
+    {
+      "channelId": "bein-hd-4",
+      "embedUrl": "https://27.shootinggames1.com/albaplayer/bein-sports-hd-4/",
+      "quality": "1080p",
+      "labelAr": "بث",
+      "label": "https://27.shootinggames1.com/albaplayer/bein-sports-hd-4/",
+      "authorized": true
+    },
+    {
+      "channelId": "bein-hd-5",
+      "embedUrl": "https://27.shootinggames1.com/albaplayer/bein-sports-hd-5/",
+      "quality": "1080p",
+      "labelAr": "بث",
+      "label": "https://27.shootinggames1.com/albaplayer/bein-sports-hd-5/",
+      "authorized": true
+    },
+    {
+      "channelId": "bein-hd-6",
+      "embedUrl": "https://27.shootinggames1.com/albaplayer/bein-sports-hd-6/",
+      "quality": "1080p",
+      "labelAr": "بث",
+      "label": "https://27.shootinggames1.com/albaplayer/bein-sports-hd-6/",
+      "authorized": true
+    },
+    {
+      "channelId": "bein-hd-7",
+      "embedUrl": "https://27.shootinggames1.com/albaplayer/bein-sports-hd-7/",
+      "quality": "1080p",
+      "labelAr": "بث",
+      "label": "https://27.shootinggames1.com/albaplayer/bein-sports-hd-7/",
+      "authorized": true
+    },
+    {
+      "channelId": "bein-hd-8",
+      "embedUrl": "https://27.shootinggames1.com/albaplayer/bein-sports-hd-8/",
+      "quality": "1080p",
+      "labelAr": "بث",
+      "label": "https://27.shootinggames1.com/albaplayer/bein-sports-hd-8/",
+      "authorized": true
+    },
+    {
+      "channelId": "bein-hd-9",
+      "embedUrl": "https://27.shootinggames1.com/albaplayer/bein-sports-hd-9/",
+      "quality": "1080p",
+      "labelAr": "بث",
+      "label": "https://27.shootinggames1.com/albaplayer/bein-sports-hd-9/",
+      "authorized": true
+    },
+    {
+      "channelId": "bein-xtra-1",
+      "embedUrl": "https://27.shootinggames1.com/albaplayer/bein-sports-xtra-1/",
+      "quality": "1080p",
+      "labelAr": "بث",
+      "label": "https://27.shootinggames1.com/albaplayer/bein-sports-xtra-1/",
+      "authorized": true
+    },
+    {
+      "channelId": "bein-xtra-2",
+      "embedUrl": "https://27.shootinggames1.com/albaplayer/bein-sports-xtra-2/",
+      "quality": "1080p",
+      "labelAr": "بث",
+      "label": "https://27.shootinggames1.com/albaplayer/bein-sports-xtra-2/",
+      "authorized": true
     }
   ]
 }

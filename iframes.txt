@@ -1,1 +1,12 @@
+# channel-id  embed-url  quality  label
 bein-hd-1 https://27.shootinggames1.com/albaplayer/bein-sports-hd-1/ 1080p بث مباشر
+bein-hd-2 https://27.shootinggames1.com/albaplayer/bein-sports-hd-2/ 1080p بث مباشر
+bein-hd-3 https://27.shootinggames1.com/albaplayer/bein-sports-hd-3/ 1080p بث مباشر
+bein-hd-4 https://27.shootinggames1.com/albaplayer/bein-sports-hd-4/ 1080p بث مباشر
+bein-hd-5 https://27.shootinggames1.com/albaplayer/bein-sports-hd-5/ 1080p بث مباشر
+bein-hd-6 https://27.shootinggames1.com/albaplayer/bein-sports-hd-6/ 1080p بث مباشر
+bein-hd-7 https://27.shootinggames1.com/albaplayer/bein-sports-hd-7/ 1080p بث مباشر
+bein-hd-8 https://27.shootinggames1.com/albaplayer/bein-sports-hd-8/ 1080p بث مباشر
+bein-hd-9 https://27.shootinggames1.com/albaplayer/bein-sports-hd-9/ 1080p بث مباشر
+bein-xtra-1 https://27.shootinggames1.com/albaplayer/bein-sports-xtra-1/ 1080p بث مباشر
+bein-xtra-2 https://27.shootinggames1.com/albaplayer/bein-sports-xtra-2/ 1080p بث مباشر
