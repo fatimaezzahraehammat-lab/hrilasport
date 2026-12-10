@@ -98,4 +98,4 @@ export interface Channel {
 
 /** Where a page's data came from. Surfaced in the UI so we never
  *  present demo data as if it were live. */
-export type DataOrigin = "live" | "cache" | "seed" | "error" | "unavailable";
+export type DataOrigin = "live" | "cache" | "stale" | "seed" | "error" | "unavailable";

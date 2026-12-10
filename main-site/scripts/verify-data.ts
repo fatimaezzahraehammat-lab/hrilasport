@@ -20,9 +20,17 @@
 import { COMPETITIONS, indexableCompetitions } from "../../shared/competitions";
 import { seedMatchesForDate } from "../../shared/providers/seed";
 import { parseKooraPage } from "../../shared/providers/koora";
-import { encodeMatchSlug } from "../../shared/fixtures";
+import { encodeMatchSlug, sanitizeMatches } from "../../shared/fixtures";
 import { arabicTeamName } from "../../shared/teams";
-import { channelIdFromName } from "../../shared/channels";
+import {
+  channelIdFromName,
+  CHANNELS,
+  DEFAULT_SANDBOX,
+  FORBIDDEN_SANDBOX_TOKENS,
+  channelsWithPlayableSource,
+  getChannelById,
+  selectRenderableSources,
+} from "../../shared/channels";
 import {
   isSafeImageUrl,
   isProxiableImage,
@@ -32,6 +40,7 @@ import {
   logoRegistrySnapshot,
 } from "../../shared/logos";
 import { dayKeyFor } from "../../shared/format";
+import { cachedJson } from "../../shared/cache";
 import type { Match } from "../../shared/types";
 
 type Level = "error" | "warn";
@@ -502,6 +511,119 @@ function selfTest() {
   }
 }
 
+// ── Cache resilience ────────────────────────────────────────────────────────
+
+/**
+ * The promise this guards: "the source failed" must never become "the site has
+ * no matches". A successful result is kept in a last-known-good slot that does
+ * not expire, and a later failure serves it, flagged stale.
+ *
+ * `ttl: 0` makes every read a miss without needing to fake the clock.
+ */
+async function checkCacheResilience() {
+  const key = "selftest:resilience";
+
+  const first = await cachedJson<number[]>(key, { ttl: 0 }, async () => [1, 2, 3]);
+  if (first.stale) error("cache", "the first successful read was already marked stale");
+
+  const afterFailure = await cachedJson<number[]>(key, { ttl: 0 }, async () => {
+    throw new Error("simulated source outage");
+  });
+  if (!afterFailure.stale) {
+    error("cache", "a failed refresh did not fall back to the last-known-good value");
+  }
+  if (JSON.stringify(afterFailure.value) !== "[1,2,3]") {
+    error("cache", `the fallback value was corrupted: ${JSON.stringify(afterFailure.value)}`);
+  }
+
+  // An empty result must never become the fallback: one bad scrape would then
+  // pin "no matches" for a week, which is its own kind of data corruption.
+  const emptyKey = "selftest:empty";
+  await cachedJson<number[]>(emptyKey, { ttl: 0 }, async () => []);
+  let threw = false;
+  try {
+    await cachedJson<number[]>(emptyKey, { ttl: 0 }, async () => {
+      throw new Error("simulated outage after an empty result");
+    });
+  } catch {
+    threw = true;
+  }
+  if (!threw) {
+    error("cache", "an empty result was cached as last-known-good and served during an outage");
+  }
+}
+
+// ── Player policy ───────────────────────────────────────────────────────────
+
+/**
+ * The iframe sandbox is a hard product requirement (it is what stops
+ * third-party ad pop-ups). Guard it here so a careless edit to embeds.json or
+ * the registry cannot silently widen it: every renderable source, on every
+ * channel, must carry exactly the three policy tokens and an https URL.
+ */
+function checkPlayerPolicy() {
+  if (channelsWithPlayableSource().length === 0) {
+    error("player", "no channel has an authorized player source; every watch page would be a dead end");
+  }
+  for (const c of CHANNELS) {
+    const channel = getChannelById(c.id);
+    if (!channel) {
+      error("player", `channel ${c.id} vanished from the registry lookup`);
+      continue;
+    }
+    for (const s of selectRenderableSources(channel)) {
+      if (!s.embedUrl.startsWith("https://")) {
+        error("player", `${c.id}: non-https embed URL "${s.embedUrl}"`);
+      }
+      if (s.sandbox !== DEFAULT_SANDBOX) {
+        error("player", `${c.id}: sandbox is "${s.sandbox}", expected exactly "${DEFAULT_SANDBOX}"`);
+      }
+      for (const tok of FORBIDDEN_SANDBOX_TOKENS) {
+        if ((s.sandbox ?? "").split(/\s+/).includes(tok)) {
+          error("player", `${c.id}: forbidden sandbox token "${tok}" present`);
+        }
+      }
+    }
+  }
+}
+
+// ── Fixture sanitisation ────────────────────────────────────────────────────
+
+/**
+ * Corrupt provider output must be dropped before it is cached or rendered:
+ * duplicates, a team playing itself, impossible dates, negative scores.
+ */
+function checkSanitize() {
+  const good = stubMatch({ home: "Alpha", away: "Beta", minutesAgo: -60, status: "SCHEDULED" });
+  good.id = "stub:good";
+  const dup = { ...good };
+  const sameTeam = stubMatch({ home: "Gamma", away: "Gamma", minutesAgo: -60, status: "SCHEDULED" });
+  sameTeam.id = "stub:same-team";
+  const badDate = stubMatch({ home: "Delta", away: "Epsilon", minutesAgo: -60, status: "SCHEDULED" });
+  badDate.id = "stub:bad-date";
+  badDate.utcDate = "not-a-date";
+  const badScore = stubMatch({
+    home: "Zeta",
+    away: "Eta",
+    minutesAgo: 120,
+    status: "FINISHED",
+    score: { home: -3, away: 2 },
+  });
+  badScore.id = "stub:bad-score";
+
+  const out = sanitizeMatches([good, dup, sameTeam, badDate, badScore]);
+  if (out.length !== 2) {
+    error("sanitize", `expected 2 valid fixtures, got ${out.length}: ${out.map((m) => m.id).join(", ")}`);
+  }
+  const cleaned = out.find((m) => m.id === "stub:bad-score");
+  if (cleaned && cleaned.score.home !== null) {
+    error("sanitize", `negative score was not normalised to null (got ${cleaned.score.home})`);
+  }
+  if (sanitizeMatches(null as unknown as Match[]).length !== 0) {
+    error("sanitize", "non-array input did not sanitise to an empty list");
+  }
+}
+
 // ── Run ─────────────────────────────────────────────────────────────────────
 
 const now = new Date();
@@ -513,6 +635,12 @@ checkLogos();
 checkKooraParser();
 checkDictionary();
 selfTest();
+checkPlayerPolicy();
+checkSanitize();
+// Awaited: findings from the async cache checks must land before the summary
+// below decides the exit code. Unawaited, a real cache failure could be
+// reported as success.
+await checkCacheResilience();
 
 const errors = findings.filter((f) => f.level === "error");
 const warnings = findings.filter((f) => f.level === "warn");

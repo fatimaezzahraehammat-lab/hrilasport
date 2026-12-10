@@ -94,26 +94,47 @@ jobs:
       # ---- smoke test -------------------------------------------------------
       # A deploy that "succeeded" but serves no player is still a broken
       # release, so check the thing the site exists to do.
+      #
+      # Not every match has a player (some broadcasters have no authorized
+      # source yet), so scan several watch pages and pass on the first one
+      # that serves a sandboxed iframe. Checking only the first link made this
+      # test fail on a healthy deploy (run 48586116585).
       - name: Smoke test the watch site
         run: |
           set -e
           BASE=https://hrilasport-watch.pages.dev
-          for i in $(seq 1 12); do
-            page=$(curl -fsS "$BASE/" | grep -o 'href="/watch/[^"]*"' | head -1 | cut -d'"' -f2 || true)
-            [ -n "$page" ] && break
-            sleep 10
+          found=""
+          for round in 1 2 3; do
+            links=$(curl -fsS "$BASE/" | grep -o 'href="/watch/[^"]*"' | cut -d'"' -f2 | sort -u | head -20 || true)
+            for page in $links; do
+              html=$(curl -fsS "$BASE$page" || true)
+              if echo "$html" | grep -q '<iframe' && echo "$html" | grep -q 'sandbox="allow-scripts allow-same-origin allow-presentation"'; then
+                found="$page"
+                break 2
+              fi
+            done
+            sleep 15
           done
-          if [ -z "$page" ]; then
-            echo "::error title=Smoke test::No watch link found on the watch homepage."
+          if [ -z "$found" ]; then
+            echo "::error title=Smoke test::No watch page served a sandboxed player iframe."
             exit 1
           fi
-          html=$(curl -fsS "$BASE$page")
-          echo "$html" | grep -q '<iframe' || {
-            echo "::error title=Smoke test::No player iframe rendered on $BASE$page"
+          echo "OK: $BASE$found serves a sandboxed player."
+
+      - name: Smoke test the main site
+        run: |
+          set -e
+          BASE=https://hrilasport.pages.dev
+          ok=""
+          for i in $(seq 1 6); do
+            if curl -fsS "$BASE/" -o /tmp/main-home.html && grep -q '<title>' /tmp/main-home.html; then
+              ok=1
+              break
+            fi
+            sleep 10
+          done
+          if [ -z "$ok" ]; then
+            echo "::error title=Smoke test::Main site homepage did not respond."
             exit 1
-          }
-          echo "$html" | grep -q 'sandbox="allow-scripts allow-same-origin allow-presentation"' || {
-            echo "::error title=Smoke test::Player iframe sandbox is not the required three tokens."
-            exit 1
-          }
-          echo "OK: $BASE$page serves a sandboxed player."
+          fi
+          echo "OK: $BASE/ responds."

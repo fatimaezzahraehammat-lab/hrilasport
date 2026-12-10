@@ -15,6 +15,13 @@ const tz = DEFAULT_TZ;
 
 const { match: rawMatch } = Astro.params;
 const match = rawMatch ? await getMatchById(rawMatch, tz) : null;
+
+// A missing match is a real 404, not a 200 with an apology card. Search
+// engines and link checkers must be able to tell the difference, otherwise
+// dead URLs accumulate in the index as soft-404s.
+if (!match) {
+  Astro.response.status = 404;
+}
 const channel = match?.channelId ? getChannelById(match.channelId) : undefined;
 const channelNameAr = channel?.nameAr ?? match?.channelLabel ?? null;
 
@@ -125,7 +132,7 @@ const schema = schemas.length > 0 ? schemas : undefined;
           </p>
         </header>
 
-        <WatchPlayer channelId={channel?.id ?? ""} />
+        <WatchPlayer channelId={channel?.id ?? ""} channelNameAr={channelNameAr} />
 
         <section class="card facts" aria-labelledby="facts-h">
           <h2 id="facts-h">معلومات المباراة</h2>

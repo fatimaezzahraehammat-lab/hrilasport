@@ -137,7 +137,7 @@ const schema = {
                 : "لا توجد مباريات مسجّلة في هذا التاريخ."}
           </p>
           <p class="small muted">
-            {day.origin === "live" || day.origin === "cache"
+            {day.origin === "live" || day.origin === "cache" || day.origin === "stale"
               ? "جرّب يوماً آخر من شريط التنقل أعلاه."
               : "راجع التنبيه أعلاه لمعرفة السبب."}
           </p>

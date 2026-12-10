@@ -50,7 +50,10 @@ authenticates fine and then fails with `Project not found (8000007)`.
 | `Smoke test the watch site` | Deployed, but no player iframe | Check `shared/data/embeds.json` and `iframes.txt` |
 
 The smoke test at the end is deliberate: a green deploy that serves no player
-is still a broken release.
+is still a broken release. It scans several watch pages and passes on the
+first one serving a sandboxed iframe, because individual matches legitimately
+have no player yet (checking only the first link failed a healthy deploy in
+run `48586116585`).
 
 ### Why not `npm install` in CI
 
@@ -197,7 +200,44 @@ The iframe must carry `sandbox="allow-scripts allow-same-origin allow-presentati
 
 ---
 
-## 6. Known limitations (as of this commit)
+## 6. How the site survives a bad day upstream
+
+These behaviours are enforced in code and covered by `npm run verify`
+(`main-site/scripts/verify-data.ts`), not by vigilance:
+
+- **Last-known-good fixtures.** Every successful day table is kept for up to
+  7 days (`shared/cache.ts`). If the source is down or its markup changes, the
+  site serves that table with a «آخر نسخة صحيحة» banner instead of an empty
+  page. Requests then back off for 15s instead of each waiting on a source
+  timeout, and concurrent cache misses share one source fetch.
+- **Empty is never "good".** An empty result is never stored as the fallback
+  and is only cached fresh for 60s, so one bad scrape cannot pin "no matches"
+  for a week. A scrape that loses half its blocks fails loudly and keeps the
+  previous complete table.
+- **Corrupt data is dropped, not displayed.** Duplicates, impossible dates,
+  a team playing itself, and negative/string scores are removed by
+  `sanitizeMatches` before anything is cached or rendered. Corrupt cache
+  entries are treated as misses.
+- **Broken images degrade quietly.** If a crest host is down, the crest proxy
+  serves a neutral placeholder (HTTP 200) on both sites — never a broken-image
+  icon — and caches the failure briefly.
+- **Viewer-facing errors are honest pages.** Missing matches return a real
+  404; unexpected server errors render the Arabic `/500/` page with ways
+  forward, never a bare stack trace.
+- **The player can recover without a reload.** If the stream source is dead,
+  viewers get an «إعادة تحميل المشغل» button, a source switcher when a channel
+  has several authorized sources, and — when a channel has none — links to
+  playable channels instead of a dead end.
+
+**Honest limit:** none of this can make a third-party player play. If the
+player host itself is down, or fills its own frame with overlay ads, the
+sandbox and the recovery buttons are the most a wrapper page can offer. The
+real fix there is a second authorized source per channel (add rows to
+`iframes.txt`), which the switcher will pick up automatically.
+
+---
+
+## 7. Known limitations (as of this commit)
 
 - **Upstream player health is not ours.** The player at
   `27.shootinggames1.com` injects its own ad script (`llvpn.com/tag.min.js`) and

@@ -22,7 +22,7 @@ const dayParam = Astro.url.searchParams.get("day");
 const offset: -1 | 0 | 1 =
   dayParam === "yesterday" ? -1 : dayParam === "tomorrow" ? 1 : 0;
 
-const { matches, note } = await getDayMatches(offset, DEFAULT_TZ);
+const { matches, note, origin } = await getDayMatches(offset, DEFAULT_TZ);
 const sorted = [...matches].sort(
   (a, b) => new Date(a.utcDate).getTime() - new Date(b.utcDate).getTime(),
 );
@@ -106,6 +106,12 @@ const items = rows(sorted);
         ))}
       </nav>
     </header>
+
+    {origin === "stale" && items.length > 0 && (
+      <p class="card stale-note" role="status">
+        {note ?? "تعذّر تحديث البيانات الآن، وتُعرض آخر نسخة صحيحة تم جلبها."}
+      </p>
+    )}
 
     {items.length === 0 ? (
       <div class="card empty" role="status">
@@ -365,6 +371,13 @@ const items = rows(sorted);
     color: var(--lime);
     font-weight: 700;
     font-size: 12px;
+  }
+
+  .stale-note {
+    padding: 10px 14px;
+    margin-bottom: 12px;
+    font-size: 13px;
+    color: var(--text-2);
   }
 
   .empty {

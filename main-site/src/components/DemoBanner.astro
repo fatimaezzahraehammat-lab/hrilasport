@@ -8,10 +8,11 @@ export interface Props {
 const { note, origin } = Astro.props;
 
 /**
- * Only show a banner when the data is not simply live. "seed" means demo data,
- * "error" means the fetch failed, "unavailable" means the source does not
- * publish that date. In the last two cases the note explains why, so the page
- * never presents an empty list as "there were no matches".
+ * Only show a banner when the data is not simply live. "stale" means a refresh
+ * failed and we are serving the last correct table, "seed" means demo data,
+ * "error" means there was nothing to serve, "unavailable" means the source does
+ * not publish that date. Every case carries a note, so the page never presents
+ * an empty list as "there were no matches".
  */
 const banner =
   origin === "seed"
@@ -26,13 +27,19 @@ const banner =
           tag: "تعذّر التحديث",
           text: note ?? "تعذّر جلب البيانات من المصدر. لم تُعرض بيانات بديلة.",
         }
-      : origin === "unavailable"
+      : origin === "stale"
         ? {
             kind: "info",
-            tag: "غير متاح",
-            text: note ?? "لا تتوفر بيانات لهذا التاريخ.",
+            tag: "آخر نسخة صحيحة",
+            text: note ?? "تعذّر تحديث البيانات الآن، وتُعرض آخر نسخة صحيحة تم جلبها.",
           }
-        : null;
+        : origin === "unavailable"
+          ? {
+              kind: "info",
+              tag: "غير متاح",
+              text: note ?? "لا تتوفر بيانات لهذا التاريخ.",
+            }
+          : null;
 ---
 
 {

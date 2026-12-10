@@ -1,45 +1,182 @@
 ---
-import { DEFAULT_SANDBOX, getChannelById, selectRenderableSources } from "@shared/channels";
+import {
+  DEFAULT_SANDBOX,
+  getChannelById,
+  selectRenderableSources,
+  channelsWithPlayableSource,
+} from "@shared/channels";
 import type { ChannelSource } from "@shared/types";
 
 export interface Props {
   /** The channel whose authorized sources should be offered. */
   channelId: string;
+  /** Shown in the fallback so the visitor knows what is missing. */
+  channelNameAr?: string | null;
 }
 
-const { channelId } = Astro.props;
+const { channelId, channelNameAr } = Astro.props;
 const channel = getChannelById(channelId);
 const sources: ChannelSource[] = channel ? selectRenderableSources(channel) : [];
 const source = sources[0] ?? null;
+
+// The sandbox is ALWAYS the server-side policy constant — never a value that
+// came out of a data file. `selectRenderableSources` already sanitises, and
+// pinning it here means even a corrupt embeds.json cannot widen the frame.
+const sandbox = DEFAULT_SANDBOX;
+
+// A dead end is a lost viewer. When this channel has no authorized player,
+// offer the ones that do — still one tap from something watchable.
+const alternatives = sources.length === 0
+  ? channelsWithPlayableSource()
+      .filter((c) => c.id !== channelId)
+      .slice(0, 4)
+  : [];
 ---
 
 {sources.length > 0 ? (
+  <>
   <div class="card player">
     <iframe
       class="player__frame"
+      data-watch-player="true"
       src={source!.embedUrl}
       title={`${channel?.nameAr ?? channelId} — مشاهدة مباراة`}
-      sandbox={source!.sandbox ?? DEFAULT_SANDBOX}
+      sandbox={sandbox}
       allowFullscreen
-      loading="lazy"
+      loading="eager"
       referrerPolicy="no-referrer-when-downgrade"
-      data-watch-player="true"
     ></iframe>
   </div>
+
+  {sources.length > 1 && (
+    <div class="player__sources" role="group" aria-label="مصادر المشاهدة">
+      {sources.map((s, i) => (
+        <button
+          type="button"
+          class:list={["btn", "btn--ghost", "btn--sm", { "btn--on": i === 0 }]}
+          data-watch-source={s.embedUrl}
+          aria-pressed={i === 0 ? "true" : "false"}
+        >
+          {s.labelAr ?? s.label}
+          {s.quality ? ` · ${s.quality}` : ""}
+        </button>
+      ))}
+    </div>
+  )}
+
+  <p class="small muted player__meta">
+    مصدر المشاهدة: <span data-watch-source-label>{source!.labelAr ?? source!.label}</span>
+    {" · "}
+    <button type="button" class="linklike" data-watch-reload>إعادة تحميل المشغل</button>
+    {channel && (
+      <>
+        {" · "}
+        <a class="linklike" href={`/channels/${channel.slug}/`}>صفحة القناة</a>
+      </>
+    )}
+  </p>
+  <p class="small muted">
+    إذا لم يبدأ البث، جرّب «إعادة تحميل المشغل» أو بدّل المصدر أعلاه.
+  </p>
+  </>
 ) : (
   <div class="card player player--empty" role="status">
     <div>
-      <h2>قناة غير متاحة حالياً</h2>
+      <h2>المشغّل غير متاح الآن</h2>
       <p class="muted small">
-        لم تُسجَّل أي قناة مشتركة مُصرَّفة ومعلنة بعد لهذه القناة، لذلك لا يمكن
-        تشغيل مشغّل هنا. صفحة القناة ستُحدث عند توفّر إعلان مُصرَّف ومعتمد.
+        {channelNameAr
+          ? `لم يُسجَّل مصدر بث مُصرَّح لقناة ${channelNameAr} بعد.`
+          : "لم يُعلن عن قناة ناقلة لهذه المباراة بعد."}
+        {" "}تُحدَّث الصفحة تلقائياً عند توفّر مصدر معتمد.
       </p>
+      {alternatives.length > 0 && (
+        <div class="player__alt">
+          <p class="small">يمكنك المشاهدة الآن على:</p>
+          <ul>
+            {alternatives.map((c) => (
+              <li>
+                <a class="btn btn--ghost btn--sm" href={`/channels/${c.slug}/`}>
+                  {c.nameAr}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </div>
   </div>
 )}
 
-{sources.length > 0 && source && (
-  <p class="small muted">
-    مصدر المشاهدة: {source.labelAr ?? source.label} · جودة {source.quality ?? "افتراضية"}
-  </p>
-)}
+<script is:inline>
+  (function () {
+    var frame = document.querySelector("[data-watch-player]");
+    if (!frame) return;
+
+    var reloadBtn = document.querySelector("[data-watch-reload]");
+    if (reloadBtn) {
+      reloadBtn.addEventListener("click", function () {
+        // Cloning forces a real reload cross-origin (setting the same src is
+        // a no-op in some browsers). The sandbox attribute is cloned as-is,
+        // so the policy tokens cannot change from the client.
+        var fresh = frame.cloneNode(false);
+        frame.replaceWith(fresh);
+        frame = fresh;
+        bindSources(fresh);
+      });
+    }
+
+    function bindSources(f) {
+      var buttons = document.querySelectorAll("[data-watch-source]");
+      buttons.forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var url = btn.getAttribute("data-watch-source");
+          if (!url) return;
+          f.src = url;
+          buttons.forEach(function (b) {
+            var on = b === btn;
+            b.classList.toggle("btn--on", on);
+            b.setAttribute("aria-pressed", on ? "true" : "false");
+          });
+          var label = document.querySelector("[data-watch-source-label]");
+          if (label) label.textContent = btn.textContent.replace(/·.*$/, "").trim();
+        });
+      });
+    }
+    bindSources(frame);
+  })();
+</script>
+
+<style>
+  .player__alt {
+    margin-top: 14px;
+  }
+  .player__alt ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: center;
+    margin: 8px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .player__sources {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 10px;
+  }
+  .player__meta {
+    margin-top: 8px;
+  }
+  .linklike {
+    background: none;
+    border: 0;
+    padding: 0;
+    color: var(--lime);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+</style>

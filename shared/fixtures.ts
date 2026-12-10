@@ -44,6 +44,54 @@ export function activeProviderName(): ProviderName {
 }
 
 /**
+ * Last line of defence against corrupt provider output, applied before a
+ * result is cached or rendered. A provider (especially an HTML scraper whose
+ * source just redesigned) can emit duplicates, impossible dates, a team
+ * playing itself, or string scores. Every one of those would otherwise be
+ * cached for hours and shown to visitors as fact.
+ *
+ * Anything that cannot be trusted is dropped; the caller decides whether a
+ * partial result is acceptable (see the ratio check in getMatchesForDate).
+ */
+export function sanitizeMatches(matches: Match[]): Match[] {
+  if (!Array.isArray(matches)) return [];
+  const seenIds = new Set<string>();
+  const seenFixtures = new Set<string>();
+  const out: Match[] = [];
+
+  for (const m of matches) {
+    if (!m || typeof m !== "object") continue;
+    const homeName = m.home?.nameAr?.trim() ?? "";
+    const awayName = m.away?.nameAr?.trim() ?? "";
+    if (!m.id || !homeName || !awayName) continue;
+    if (homeName.toLowerCase() === awayName.toLowerCase()) continue;
+    if (!m.competition?.slug) continue;
+    const kickoff = Date.parse(m.utcDate ?? "");
+    if (!Number.isFinite(kickoff)) continue;
+
+    const fixtureKey = `${m.utcDate}|${homeName.toLowerCase()}|${awayName.toLowerCase()}`;
+    if (seenIds.has(m.id) || seenFixtures.has(fixtureKey)) continue;
+    seenIds.add(m.id);
+    seenFixtures.add(fixtureKey);
+
+    const goal = (v: unknown): number | null =>
+      typeof v === "number" && Number.isFinite(v) && v >= 0 ? Math.floor(v) : null;
+
+    out.push({
+      ...m,
+      home: { ...m.home, nameAr: homeName },
+      away: { ...m.away, nameAr: awayName },
+      score: { home: goal(m.score?.home), away: goal(m.score?.away) },
+      minute:
+        typeof m.minute === "number" && Number.isFinite(m.minute) && m.minute >= 0
+          ? Math.floor(m.minute)
+          : null,
+    });
+  }
+  return out;
+}
+
+/**
  * Matches for one calendar day (in the reference timezone).
  *
  * Caching is deliberately aggressive: the day is immutable once every match
@@ -81,23 +129,51 @@ export async function getMatchesForDate(
   const ttl = isPast ? cfg.finishedTtl : dateKey === todayKey ? cfg.liveTtl : cfg.upcomingTtl;
 
   try {
-    const { value } = await cachedJson<Match[]>(
+    const { value, hit, stale } = await cachedJson<Match[]>(
       cacheKey,
       { ttl, staleWhileRevalidate: isPast ? 86400 : 120 },
       async () => {
+        let raw: Match[];
         if (provider === "koora") {
-          const { matches } = await fetchKooraDay(dateKey);
-          return matches;
-        }
-        if (provider === "football-data") {
+          const { matches, blocksSeen } = await fetchKooraDay(dateKey);
+          // Half the blocks vanished: the markup almost certainly changed
+          // shape. Serving a half-empty table as "today's matches" would be
+          // worse than serving the last complete one, so fail loudly and
+          // let the cache fall back to last-known-good.
+          if (blocksSeen >= 4 && matches.length < blocksSeen * 0.5) {
+            throw new Error(
+              `koora: only ${matches.length} of ${blocksSeen} blocks parsed; refusing a partial table`,
+            );
+          }
+          raw = matches;
+        } else if (provider === "football-data") {
           const { matches } = await fetchFootballData(dateKey, dateKey, cfg.footballDataKey!);
-          return matches;
+          raw = matches;
+        } else {
+          const { matches } = await fetchApiFootball(dateKey, cfg.apiFootballKey!);
+          raw = matches;
         }
-        const { matches } = await fetchApiFootball(dateKey, cfg.apiFootballKey!);
-        return matches;
+        const clean = sanitizeMatches(raw);
+        if (raw.length > 0 && clean.length === 0) {
+          throw new Error("provider returned fixtures, but none were valid");
+        }
+        return clean;
       },
     );
-    return { matches: value, origin: "live", dayKey: dateKey };
+
+    if (stale) {
+      // The last attempt to refresh failed. The table below is real, complete
+      // and previously correct — only older than usual. Say so plainly rather
+      // than presenting it as current.
+      return {
+        matches: value,
+        origin: "stale",
+        dayKey: dateKey,
+        note: "تعذّر تحديث البيانات الآن، لذلك تُعرض آخر نسخة صحيحة تم جلبها. النتائج قد تكون متأخرة قليلاً.",
+      };
+    }
+
+    return { matches: value, origin: hit ? "cache" : "live", dayKey: dateKey };
   } catch (err) {
     // Deliberately NOT falling back to demo data here. Showing invented
     // fixtures because a scrape broke is the exact failure this project was

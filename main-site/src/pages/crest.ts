@@ -24,9 +24,33 @@ export const prerender = false;
 const MAX_BYTES = 2_000_000;
 const CACHE_SECONDS = 60 * 60 * 24 * 30;
 const UPSTREAM_TIMEOUT_MS = 8000;
+/** Failures are cached briefly so a dead logo host is not retried per visitor. */
+const FAILURE_CACHE_SECONDS = 300;
+
+/**
+ * Neutral badge served when the upstream image cannot be used.
+ *
+ * A 4xx/5xx here would render as a broken-image icon in the fixture list — a
+ * visible "error" on a page that is otherwise fine. A quiet placeholder keeps
+ * the layout intact and still tells the eye "crest missing".
+ */
+const PLACEHOLDER_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48"><circle cx="24" cy="24" r="21" fill="none" stroke="#3a4250" stroke-width="2"/><path d="M24 12l7.6 5.5-2.9 8.9h-9.4l-2.9-8.9z" fill="#4b5566"/><path d="M15 33c2.4-3.6 5.4-5.4 9-5.4s6.6 1.8 9 5.4" fill="none" stroke="#4b5566" stroke-width="2" stroke-linecap="round"/></svg>`;
+
+function placeholder(): Response {
+  return new Response(PLACEHOLDER_SVG, {
+    status: 200,
+    headers: {
+      "content-type": "image/svg+xml; charset=utf-8",
+      "cache-control": `public, max-age=${FAILURE_CACHE_SECONDS}`,
+      "x-content-type-options": "nosniff",
+    },
+  });
+}
 
 export const GET: APIRoute = async ({ request }) => {
   const src = new URL(request.url).searchParams.get("src");
+  // A malformed src is a 400 because it means the page emitted a bad URL; it
+  // is not an image problem. Nothing renders this in the UI.
   if (!src || !isProxiableImage(src)) {
     return new Response("Bad image source", { status: 400 });
   }
@@ -41,9 +65,26 @@ export const GET: APIRoute = async ({ request }) => {
     if (hit) return hit;
   }
 
+  // Every upstream failure renders the neutral placeholder (status 200), never
+  // a broken-image icon. The placeholder is edge-cached for a few minutes so a
+  // dead logo host is not retried on every visitor's page view.
+  const fallback = async (): Promise<Response> => {
+    const p = placeholder();
+    if (edge) {
+      try {
+        await edge.put(cacheKey, p.clone());
+      } catch {
+        /* best-effort */
+      }
+    }
+    return p;
+  };
+
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS);
   let upstream: Response;
+  let body: ArrayBuffer;
+  let type = "";
   try {
     upstream = await fetch(src, {
       headers: {
@@ -53,25 +94,22 @@ export const GET: APIRoute = async ({ request }) => {
       },
       signal: controller.signal,
     });
+    if (!upstream.ok) return await fallback();
+
+    type = upstream.headers.get("content-type") ?? "";
+    if (!/^image\//i.test(type)) return await fallback();
+
+    // The abort timer stays armed until the body is fully read: headers can
+    // arrive quickly while a stalled body would otherwise hang unbounded.
+    body = await upstream.arrayBuffer();
   } catch {
-    return new Response("Upstream unavailable", { status: 502 });
+    return await fallback();
   } finally {
     clearTimeout(timer);
   }
 
-  if (!upstream.ok) {
-    return new Response("Upstream error", { status: 502 });
-  }
-
-  const type = upstream.headers.get("content-type") ?? "";
-  if (!/^image\//i.test(type)) {
-    return new Response("Not an image", { status: 415 });
-  }
-
-  const body = await upstream.arrayBuffer();
-  if (body.byteLength === 0) return new Response("Empty image", { status: 502 });
-  if (body.byteLength > MAX_BYTES) {
-    return new Response("Image too large", { status: 413 });
+  if (body!.byteLength === 0 || body!.byteLength > MAX_BYTES) {
+    return await fallback();
   }
 
   const response = new Response(body, {

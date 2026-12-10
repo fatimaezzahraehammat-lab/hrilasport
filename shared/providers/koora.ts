@@ -53,7 +53,24 @@ export interface KooraParseResult {
 // ── Parsing helpers ─────────────────────────────────────────────────────────
 
 function stripTags(s: string): string {
-  return s.replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
+  return s
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&#x([0-9a-f]+);/gi, (_m, h: string) => {
+      const cp = parseInt(h, 16);
+      return Number.isFinite(cp) ? String.fromCodePoint(cp) : " ";
+    })
+    .replace(/&#(\d+);/g, (_m, d: string) => {
+      const cp = Number(d);
+      return Number.isFinite(cp) ? String.fromCodePoint(cp) : " ";
+    })
+    .replace(/&nbsp;/g, " ")
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&amp;/g, "&")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 /** "07:00 PM" -> minutes since midnight, or null. */
@@ -245,19 +262,42 @@ export async function fetchKooraDay(dateKey: string): Promise<KooraParseResult> 
   }
 
   const url = BASE + PATHS[offset];
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 12000);
-  let res: Response;
-  try {
-    res = await fetch(url, { headers: REQUEST_HEADERS, signal: controller.signal });
-  } finally {
-    clearTimeout(timer);
+
+  // One retry on a transient failure (network error, timeout, or 5xx). A
+  // single dropped connection from the source host should not be what a
+  // visitor sees; the cache's back-off then protects the source if it is
+  // genuinely down. 4xx is not retried — retrying cannot fix it.
+  let lastResponse: Response | null = null;
+  let lastError: unknown = null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 9000);
+    try {
+      const res = await fetch(url, { headers: REQUEST_HEADERS, signal: controller.signal });
+      if (res.ok || res.status < 500) {
+        lastResponse = res;
+        lastError = null;
+        break;
+      }
+      lastResponse = res;
+    } catch (err) {
+      lastError = err;
+      lastResponse = null;
+    } finally {
+      clearTimeout(timer);
+    }
+    if (attempt === 0) {
+      await new Promise((resolve) => setTimeout(resolve, 400));
+    }
   }
 
-  if (!res.ok) {
-    throw new Error(`koora: ${url} returned ${res.status}`);
+  if (lastResponse === null) {
+    throw lastError instanceof Error ? lastError : new Error(`koora: failed to fetch ${url}`);
+  }
+  if (!lastResponse.ok) {
+    throw new Error(`koora: ${url} returned ${lastResponse.status}`);
   }
 
-  const html = await res.text();
+  const html = await lastResponse.text();
   return parseKooraPage(html, dateKey);
 }

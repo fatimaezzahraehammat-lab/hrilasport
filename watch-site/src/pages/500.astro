@@ -1,0 +1,28 @@
+---
+import Base from "../layouts/Base.astro";
+import { readConfig } from "@shared/config";
+
+/**
+ * Server-error page for the viewing platform. Keeps the Arabic shell and gives
+ * a way forward instead of a bare stack trace when a source call fails.
+ */
+const cfg = readConfig();
+Astro.response.status = 500;
+Astro.response.headers.set("cache-control", "no-store");
+---
+
+<Base
+  title={`تعذّر تحميل الصفحة مؤقتاً — ${cfg.brandNameAr}`}
+  description="حدث خطأ مؤقت أثناء تحميل الصفحة في منصة المشاهدة."
+  canonicalPath="/500/"
+>
+  <article>
+    <header class="head">
+      <h1>تعذّر تحميل الصفحة مؤقتاً</h1>
+      <p class="muted small">
+        حدث خطأ أثناء جلب بيانات المباراة. أعد المحاولة بعد لحظات، أو اختر مباراة أخرى.
+      </p>
+    </header>
+    <a class="btn btn--primary btn--block" href="/">العودة إلى المنصة</a>
+  </article>
+</Base>
