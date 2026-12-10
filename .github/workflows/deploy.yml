@@ -12,6 +12,7 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 
@@ -23,9 +24,12 @@ jobs:
             main-site/package-lock.json
             watch-site/package-lock.json
 
+      # `npm ci` is the only install mode used here: it fails loudly if a lock
+      # file drifts from package.json, which is exactly what broke previous
+      # deploys. Never fall back to `npm install` in CI — that would hide drift.
       - name: Install main site deps
         working-directory: main-site
-        run: npm ci
+        run: npm ci --no-audit --no-fund
 
       - name: Build main site
         working-directory: main-site
@@ -33,7 +37,7 @@ jobs:
 
       - name: Install watch site deps
         working-directory: watch-site
-        run: npm ci
+        run: npm ci --no-audit --no-fund
 
       - name: Build watch site
         working-directory: watch-site
@@ -45,7 +49,7 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           workingDirectory: main-site
-          command: pages deploy dist --project-name hrilasport --branch main
+          command: pages deploy dist --project-name hrilasport --branch main --commit-dirty=true
 
       - name: Deploy watch site
         uses: cloudflare/wrangler-action@v3
@@ -53,4 +57,4 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           workingDirectory: watch-site
-          command: pages deploy dist --project-name hrilasport-watch --branch main
+          command: pages deploy dist --project-name hrilasport-watch --branch main --commit-dirty=true
