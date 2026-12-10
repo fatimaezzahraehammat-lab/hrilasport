@@ -39,11 +39,11 @@ const dateTitle = formatDateTitle(sorted[0]?.utcDate ?? new Date().toISOString()
 const title =
   offset === 0
     ? `مشاهدة مباريات اليوم ${dateTitle} بث مباشر — جدول المباريات والقنوات الناقلة | ${cfg.brandNameAr}`
-    : `مباريات ${dayLabel(offset)} ${dateTitle} بث مباشر — جدول المباريات والقنوات الناقلة | ${cfg.brandNameAr}`;
+    : `${dayLabel(offset)} ${dateTitle} بث مباشر — مشاهدة المباريات والقنوات الناقلة | ${cfg.brandNameAr}`;
 
 const liveCount = sorted.filter((m) => isLive(m.status)).length;
 const description =
-  `مشاهدة مباريات ${dayLabel(offset)} ${dateTitle} بث مباشر بتوقيت ${tzLabel(DEFAULT_TZ)}: ${sorted.length} مباراة${liveCount ? ` منها ${liveCount} جارية الآن` : ""}.` +
+  `مشاهدة ${dayLabel(offset)} ${dateTitle} بث مباشر بتوقيت ${tzLabel(DEFAULT_TZ)}: ${sorted.length} مباراة${liveCount ? ` منها ${liveCount} جارية الآن` : ""}.` +
   " موعد كل مباراة، نتيجتها المباشرة، والقناة الناقلة لها، مع رابط مشاهدة لكل لقاء.";
 
 const schema = {
