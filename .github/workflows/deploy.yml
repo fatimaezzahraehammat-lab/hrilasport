@@ -10,7 +10,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  deploy:
+  build-and-deploy:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -24,9 +24,31 @@ jobs:
             main-site/package-lock.json
             watch-site/package-lock.json
 
-      # `npm ci` is the only install mode used here: it fails loudly if a lock
-      # file drifts from package.json, which is exactly what broke previous
-      # deploys. Never fall back to `npm install` in CI — that would hide drift.
+      # ---- credentials gate -------------------------------------------------
+      # Fail here, with a readable message, instead of deep inside wrangler.
+      # A missing or expired token is the single most common reason this
+      # workflow stops, and wrangler's own error is not obvious to a human.
+      - name: Verify Cloudflare credentials
+        env:
+          TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$TOKEN" ] || [ -z "$ACCOUNT" ]; then
+            echo "::error title=Missing Cloudflare secrets::Add CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID under Settings → Secrets and variables → Actions."
+            exit 1
+          fi
+          code=$(curl -s -o /dev/null -w "%{http_code}" \
+            -H "Authorization: Bearer $TOKEN" \
+            https://api.cloudflare.com/client/v4/user/tokens/verify)
+          echo "token verify HTTP $code"
+          if [ "$code" != "200" ]; then
+            echo "::error title=Invalid Cloudflare token::The CLOUDFLARE_API_TOKEN secret was rejected (HTTP $code). Re-issue it with the 'Cloudflare Pages: Edit' permission and update the secret."
+            exit 1
+          fi
+
+      # `npm ci` is the only install mode used here: it fails loudly when a lock
+      # file drifts from package.json, which is what broke every deploy before
+      # 37f497b. Never fall back to `npm install` in CI.
       - name: Install main site deps
         working-directory: main-site
         run: npm ci --no-audit --no-fund
@@ -48,6 +70,7 @@ jobs:
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          wranglerVersion: "4"
           workingDirectory: main-site
           command: pages deploy dist --project-name hrilasport --branch main --commit-dirty=true
 
@@ -56,5 +79,33 @@ jobs:
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          wranglerVersion: "4"
           workingDirectory: watch-site
           command: pages deploy dist --project-name hrilasport-watch --branch main --commit-dirty=true
+
+      # ---- smoke test -------------------------------------------------------
+      # A deploy that "succeeded" but serves no player is still a broken
+      # release, so check the thing the site exists to do.
+      - name: Smoke test the watch site
+        run: |
+          set -e
+          BASE=https://hrilasport-watch.pages.dev
+          for i in $(seq 1 12); do
+            page=$(curl -fsS "$BASE/" | grep -o 'href="/watch/[^"]*"' | head -1 | cut -d'"' -f2 || true)
+            [ -n "$page" ] && break
+            sleep 10
+          done
+          if [ -z "$page" ]; then
+            echo "::error title=Smoke test::No watch link found on the watch homepage."
+            exit 1
+          fi
+          html=$(curl -fsS "$BASE$page")
+          echo "$html" | grep -q '<iframe' || {
+            echo "::error title=Smoke test::No player iframe rendered on $BASE$page"
+            exit 1
+          }
+          echo "$html" | grep -q 'sandbox="allow-scripts allow-same-origin allow-presentation"' || {
+            echo "::error title=Smoke test::Player iframe sandbox is not the required three tokens."
+            exit 1
+          }
+          echo "OK: $BASE$page serves a sandboxed player."
