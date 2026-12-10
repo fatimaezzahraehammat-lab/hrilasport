@@ -60,32 +60,41 @@ what is committed.
 
 ---
 
-## 2. Setting up native Git integration (dashboard, one time)
+## 2. Why there is no "native Git integration" on these projects
 
-The GitHub Action already publishes on every push, so this step is optional —
-but native integration means Cloudflare builds and deploys without depending on
-GitHub Actions minutes or on the secrets above.
+Both Pages projects were created as **Direct Upload** projects. Cloudflare
+refuses to attach a Git source to an existing Direct Upload project:
 
-For **each** project (Workers & Pages → `hrilasport` → Settings → Build):
+```
+PATCH /accounts/<id>/pages/projects/hrilasport
+400  [8000069] You cannot update the `source` object in a Direct Uploads project.
+```
 
-| Setting | `hrilasport` | `hrilasport-watch` |
-| --- | --- | --- |
-| Git provider / repo | `fatimaezzahraehammat-lab/hrilasport` | same |
-| Production branch | `main` | `main` |
-| Root directory | `main-site` | `watch-site` |
-| Framework preset | Astro | Astro |
-| Build command | `npm run build:only` | `npm run build` |
-| Build output directory | `dist` | `dist` |
-| Node version | `22` (`NODE_VERSION=22`) | `NODE_VERSION=22` |
+Creating a *new* Git-linked project also fails, because the Cloudflare Pages
+GitHub App is not installed on the `fatimaezzahraehammat-lab` account:
 
-Both projects need the compatibility flag **`nodejs_compat`** and a
-compatibility date of `2025-01-01` or later; the Astro Cloudflare adapter
-requires it. Set it under Settings → Runtime → Compatibility flags.
+```
+POST /accounts/<id>/pages/projects
+401  [8000011] There is an internal issue with your Cloudflare Pages Git
+     installation.
+```
 
-> Do not enable both the GitHub Action and native Git builds for the same
-> project at the same time. Two publishers race, and the losing build can
-> overwrite the newer one. Pick one: if you turn on native Git integration,
-> delete `.github/workflows/deploy.yml`.
+So the supported linkage is the GitHub Action in section 1: **push to `main` →
+build → deploy**. That gives the "edits publish automatically" behaviour
+without deleting the two live projects.
+
+If native Git builds are wanted later, the only clean route is:
+
+1. Install the *Cloudflare Pages* GitHub App on `fatimaezzahraehammat-lab`
+   (GitHub → Settings → Applications, or from the Pages "Connect to Git" flow).
+2. Delete both Direct Upload projects. This frees `hrilasport.pages.dev` and
+   `hrilasport-watch.pages.dev`.
+3. Recreate both as Git-linked projects with the same names, so the
+   `pages.dev` subdomains and every canonical URL stay identical.
+4. Remove `.github/workflows/deploy.yml` — two publishers would race.
+
+Do not skip step 2 and expect the same URLs; a Pages project name cannot be
+renamed, and the subdomain follows the name.
 
 ### Build environment variables
 
@@ -198,7 +207,13 @@ The iframe must carry `sandbox="allow-scripts allow-same-origin allow-presentati
 - **One channel family is wired.** beIN HD 1–9 and Xtra 1–2 point at the
   `albaplayer` endpoint. ON Sport, Arryadia and Starzplay are in the registry
   without a verified player URL, so their pages show the honest
-  "قناة غير متاحة حالياً" state.
+  "قناة غير متاحة حالياً" state. Probing `on-sport`, `on-sport-max`,
+  `arryadia` and `starzplay` on `27.shootinggames1.com` returns 404 — that host
+  carries beIN only, so those channels need a real endpoint from you.
+- **Some matches legitimately have no player.** Roughly a third of a day's
+  fixtures come from the source with the channel published as "غير معروف"
+  (unknown). Those pages render the fallback by design rather than guessing a
+  channel.
 - **Fixture window is three days.** The `koora` source publishes yesterday,
   today and tomorrow only. Dates outside that window render as
   `unavailable` + `noindex` rather than as empty tables.
