@@ -37,9 +37,17 @@ jobs:
             echo "::error title=Missing Cloudflare secrets::Add CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID under Settings → Secrets and variables → Actions."
             exit 1
           fi
+          # Account-owned tokens (cfat_…) are rejected by /user/tokens/verify
+          # with a 401 even when they are perfectly valid, so verify against
+          # the account endpoint first and only fall back to the user one.
           code=$(curl -s -o /dev/null -w "%{http_code}" \
             -H "Authorization: Bearer $TOKEN" \
-            https://api.cloudflare.com/client/v4/user/tokens/verify)
+            "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/tokens/verify")
+          if [ "$code" != "200" ]; then
+            code=$(curl -s -o /dev/null -w "%{http_code}" \
+              -H "Authorization: Bearer $TOKEN" \
+              https://api.cloudflare.com/client/v4/user/tokens/verify)
+          fi
           echo "token verify HTTP $code"
           if [ "$code" != "200" ]; then
             echo "::error title=Invalid Cloudflare token::The CLOUDFLARE_API_TOKEN secret was rejected (HTTP $code). Re-issue it with the 'Cloudflare Pages: Edit' permission and update the secret."
