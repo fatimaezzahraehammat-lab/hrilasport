@@ -88,8 +88,14 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           wranglerVersion: "4"
-          workingDirectory: watch-site
-          command: pages deploy dist --project-name hrilasport-watch --branch main --commit-dirty=true
+                    workingDirectory: watch-site
+          command: pages deploy dist --project-name hrilasport-watch --branch main
+
+      - name: Ping IndexNow (Bing, Yandex, Seznam, Naver)
+        run: |
+          node scripts/indexnow.mjs https://hrilasport.pages.dev || true
+          node scripts/indexnow.mjs https://hrilasport-watch.pages.dev || true
+ --commit-dirty=true
 
       # ---- smoke test -------------------------------------------------------
       # A deploy that "succeeded" but serves no player is still a broken

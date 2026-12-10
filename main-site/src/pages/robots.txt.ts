@@ -13,8 +13,8 @@ Allow: /
 Disallow: /search/
 Disallow: /404/
 
-# The viewing platform is a separate origin and is intentionally excluded from
-# search; it is linked with rel="nofollow" from match pages.
+# The viewing platform is a separate origin with its own sitemap. Match pages
+# link to it normally so authority flows between the two domains.
 
 Sitemap: ${site}/sitemap.xml
 `;
