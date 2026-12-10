@@ -51,7 +51,7 @@ const description = `تصفّح ${teams.length} فريقاً تظهر مباري
               <li>
                 <a class="team" href={`/teams/${t.slug}/`}>
                   <span class="team__crest" aria-hidden="true">
-                    {t.crest ? <img src={crestSrc(t.crest)} alt="" width="26" height="26" loading="lazy" /> : t.nameAr.slice(0, 1)}
+                    {t.crest ? <img src={crestSrc(t.crest)} alt={`${t.nameAr} — شعار الفريق`} width="26" height="26" loading="lazy" /> : t.nameAr.slice(0, 1)}
                   </span>
                   <span class="team__name">{t.nameAr}</span>
                 </a>

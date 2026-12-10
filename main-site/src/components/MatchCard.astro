@@ -41,7 +41,14 @@ const awayWin = finished && hasScore && (m.score.away ?? 0) > (m.score.home ?? 0
     <span class="mc__name" class:list={{ "mc__name--win": homeWin }}>{m.home.nameAr}</span>
     <span class="mc__crest" aria-hidden="true">
       {m.home.crest ? (
-        <img src={crestSrc(m.home.crest)} alt="" width="34" height="34" loading="lazy" decoding="async" />
+        <img
+          src={crestSrc(m.home.crest)}
+          alt={`${m.home.nameAr} — شعار الفريق`}
+          width="34"
+          height="34"
+          loading="lazy"
+          decoding="async"
+        />
       ) : (
         <span class="mc__initials">{initials(m.home.nameAr)}</span>
       )}
@@ -72,7 +79,14 @@ const awayWin = finished && hasScore && (m.score.away ?? 0) > (m.score.home ?? 0
   <div class="mc__team mc__team--away">
     <span class="mc__crest" aria-hidden="true">
       {m.away.crest ? (
-        <img src={crestSrc(m.away.crest)} alt="" width="34" height="34" loading="lazy" decoding="async" />
+        <img
+          src={crestSrc(m.away.crest)}
+          alt={`${m.away.nameAr} — شعار الفريق`}
+          width="34"
+          height="34"
+          loading="lazy"
+          decoding="async"
+        />
       ) : (
         <span class="mc__initials">{initials(m.away.nameAr)}</span>
       )}

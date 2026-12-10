@@ -150,7 +150,7 @@ const breadcrumbs = {
         <div class="scoreboard">
           <div class="sb__team">
             <span class="sb__crest">
-              {match.home.crest ? <img src={crestSrc(match.home.crest)} alt="" width="56" height="56" /> : <span>{match.home.nameAr.slice(0,1)}</span>}
+              {match.home.crest ? <img src={crestSrc(match.home.crest)} alt={`${match.home.nameAr} — شعار الفريق`} width="56" height="56" /> : <span>{match.home.nameAr.slice(0,1)}</span>}
             </span>
             <span class="sb__name">{match.home.nameAr}</span>
           </div>
@@ -176,7 +176,7 @@ const breadcrumbs = {
 
           <div class="sb__team sb__team--away">
             <span class="sb__crest">
-              {match.away.crest ? <img src={crestSrc(match.away.crest)} alt="" width="56" height="56" /> : <span>{match.away.nameAr.slice(0,1)}</span>}
+              {match.away.crest ? <img src={crestSrc(match.away.crest)} alt={`${match.away.nameAr} — شعار الفريق`} width="56" height="56" /> : <span>{match.away.nameAr.slice(0,1)}</span>}
             </span>
             <span class="sb__name">{match.away.nameAr}</span>
           </div>

@@ -5,6 +5,7 @@ import { readConfig } from "@shared/config";
 import { getMatchById, getDayMatches, encodeMatchSlug } from "@shared/fixtures";
 import { getChannelById } from "@shared/channels";
 import { crestSrc } from "@shared/logos";
+import ShareRow from "../../components/ShareRow.astro";
 import { formatDateLong, formatDateTitle, formatTime, isLive, statusLabel, tzLabel, DEFAULT_TZ } from "@shared/format";
 
 export const prerender = false;
@@ -134,6 +135,8 @@ const schema = schemas.length > 0 ? schemas : undefined;
 
         <WatchPlayer channelId={channel?.id ?? ""} channelNameAr={channelNameAr} />
 
+        <ShareRow url={site + canonicalPath} title={title} />
+
         <section class="card facts" aria-labelledby="facts-h">
           <h2 id="facts-h">معلومات المباراة</h2>
           <dl class="facts__grid">
@@ -201,7 +204,14 @@ const schema = schemas.length > 0 ? schemas : undefined;
                   <a class="rel__row" href={`/watch/${encodeURIComponent(encodeMatchSlug(m))}/`}>
                     <span class="rel__team">
                       {m.home.crest && (
-                        <img src={crestSrc(m.home.crest)} alt="" width="22" height="22" loading="lazy" decoding="async" />
+                        <img
+                          src={crestSrc(m.home.crest)}
+                          alt={`${m.home.nameAr} — شعار الفريق`}
+                          width="22"
+                          height="22"
+                          loading="lazy"
+                          decoding="async"
+                        />
                       )}
                       {m.home.nameAr}
                     </span>
@@ -211,7 +221,14 @@ const schema = schemas.length > 0 ? schemas : undefined;
                     <span class="rel__team rel__team--away">
                       {m.away.nameAr}
                       {m.away.crest && (
-                        <img src={crestSrc(m.away.crest)} alt="" width="22" height="22" loading="lazy" decoding="async" />
+                        <img
+                          src={crestSrc(m.away.crest)}
+                          alt={`${m.away.nameAr} — شعار الفريق`}
+                          width="22"
+                          height="22"
+                          loading="lazy"
+                          decoding="async"
+                        />
                       )}
                     </span>
                   </a>

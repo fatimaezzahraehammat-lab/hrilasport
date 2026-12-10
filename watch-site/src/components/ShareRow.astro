@@ -1,0 +1,84 @@
+---
+/**
+ * Share row for a match page.
+ *
+ * Plain links, no third-party scripts: a share widget that loads a script
+ * would slow the page and leak visitors. A user without JS still sees links.
+ */
+export interface Props {
+  url: string;
+  title: string;
+}
+
+const { url, title } = Astro.props;
+
+const text = encodeURIComponent(title);
+const u = encodeURIComponent(url);
+
+const targets = [
+  { key: "whatsapp", label: "واتساب", href: `https://wa.me/?text=${text}%20${u}` },
+  { key: "telegram", label: "تيليجرام", href: `https://t.me/share/url?url=${u}&text=${text}` },
+  { key: "facebook", label: "فيسبوك", href: `https://www.facebook.com/sharer/sharer.php?u=${u}` },
+  { key: "x", label: "إكس", href: `https://twitter.com/intent/tweet?url=${u}&text=${text}` },
+];
+---
+
+<section class="share" aria-labelledby="share-h">
+  <h2 id="share-h" class="share__h">شارك رابط المباراة</h2>
+  <ul class="share__list">
+    {targets.map((t) => (
+      <li>
+        <a class:list={["share__btn", `share__btn--${t.key}`]} href={t.href} rel="noopener nofollow" target="_blank">
+          {t.label}
+        </a>
+      </li>
+    ))}
+  </ul>
+</section>
+
+<style>
+  .share {
+    margin: 14px 0 18px;
+  }
+  .share__h {
+    margin: 0 0 8px;
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: var(--muted, #9aa4b2);
+  }
+  .share__list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .share__btn {
+    display: inline-block;
+    padding: 9px 16px;
+    border: 1px solid var(--line, #22304a);
+    border-radius: 999px;
+    background: var(--card, #111a2b);
+    color: var(--text, #e8eef7);
+    font-size: 0.88rem;
+    text-decoration: none;
+  }
+  .share__btn:hover,
+  .share__btn:focus-visible {
+    border-color: var(--brand, #35d07f);
+    color: var(--brand, #35d07f);
+  }
+  .share__btn--whatsapp:hover {
+    border-color: #25d366;
+    color: #25d366;
+  }
+  .share__btn--telegram:hover {
+    border-color: #29a9eb;
+    color: #29a9eb;
+  }
+  .share__btn--facebook:hover {
+    border-color: #1877f2;
+    color: #1877f2;
+  }
+</style>

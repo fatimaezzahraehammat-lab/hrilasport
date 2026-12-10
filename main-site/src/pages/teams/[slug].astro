@@ -83,7 +83,7 @@ const breadcrumbs = {
 
       <div class="head">
         <span class="head__crest" aria-hidden="true">
-          {team.crest ? <img src={crestSrc(team.crest)} alt="" width="52" height="52" /> : team.nameAr.slice(0, 1)}
+          {team.crest ? <img src={crestSrc(team.crest)} alt={`${team.nameAr} — شعار الفريق`} width="52" height="52" /> : team.nameAr.slice(0, 1)}
         </span>
         <div>
           <h1>مباريات {team.nameAr}</h1>
