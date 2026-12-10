@@ -38,13 +38,13 @@ const dateTitle = formatDateTitle(sorted[0]?.utcDate ?? new Date().toISOString()
 
 const title =
   offset === 0
-    ? `${dayLabel(0)} ${dateTitle} — جدول المباريات والقنوات الناقلة بث مباشر | ${cfg.brandNameAr}`
-    : `${dayLabel(offset)} ${dateTitle} — جدول المباريات والقنوات الناقلة | ${cfg.brandNameAr}`;
+    ? `مشاهدة مباريات اليوم ${dateTitle} بث مباشر — جدول المباريات والقنوات الناقلة | ${cfg.brandNameAr}`
+    : `مباريات ${dayLabel(offset)} ${dateTitle} بث مباشر — جدول المباريات والقنوات الناقلة | ${cfg.brandNameAr}`;
 
 const liveCount = sorted.filter((m) => isLive(m.status)).length;
 const description =
-  `${dayLabel(offset)} ${dateTitle} بتوقيت ${tzLabel(DEFAULT_TZ)}: ${sorted.length} مباراة${liveCount ? ` منها ${liveCount} جارية الآن` : ""}.` +
-  " المواعيد، النتيجة المباشرة، والقناة الناقلة لكل مباراة، مع رابط مشاهدة لكل لقاء.";
+  `مشاهدة مباريات ${dayLabel(offset)} ${dateTitle} بث مباشر بتوقيت ${tzLabel(DEFAULT_TZ)}: ${sorted.length} مباراة${liveCount ? ` منها ${liveCount} جارية الآن` : ""}.` +
+  " موعد كل مباراة، نتيجتها المباشرة، والقناة الناقلة لها، مع رابط مشاهدة لكل لقاء.";
 
 const schema = {
   "@context": "https://schema.org",
@@ -195,6 +195,21 @@ const items = rows(sorted);
     <p class="small muted">
       اضغط على أي مباراة لفتح صفحة المشاهدة. <a class="link" href="/channels/">كل القنوات</a>
     </p>
+
+    <section class="card intro" aria-labelledby="intro-h">
+      <h2 id="intro-h">مشاهدة مباريات اليوم بث مباشر</h2>
+      <p>
+        هذه الصفحة تجمع <strong>مباريات اليوم بث مباشر</strong> في مكان واحد: اسم
+        البطولة، موعد انطلاق المباراة، القناة الناقلة، والنتيجة المباشرة. اضغط على
+        أي مباراة لفتح صفحة المشاهدة الخاصة بها.
+      </p>
+      <p>
+        تابع أيضاً <a class="link" href="/?day=tomorrow">مباريات الغد</a> لتعرف
+        مواعيد اللقاءات القادمة والقنوات الناقلة لها، و<a class="link" href="/?day=yesterday">
+        نتائج مباريات الأمس</a> كاملة، و<a class="link" href="/channels/">دليل القنوات
+        الرياضية</a> لكل قناة صفحة دائمة.
+      </p>
+    </section>
   </section>
 </Base>
 

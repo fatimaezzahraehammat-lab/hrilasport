@@ -31,8 +31,8 @@ Astro.response.headers.set(
   "public, max-age=0, s-maxage=45, stale-while-revalidate=240",
 );
 
-const title = `مباريات اليوم ${formatDateTitle(day.matches[0]?.utcDate ?? new Date().toISOString(), tz)} — جدول المباريات والنتائج | ${cfg.brandNameAr}`;
-const description = `جدول مباريات اليوم ${formatDateTitle(day.matches[0]?.utcDate ?? new Date().toISOString(), tz)} بتوقيت ${tzLabel(tz)}: ${stats.total} مباراة${stats.live ? ` منها ${stats.live} جارية الآن` : ""}. المواعيد، القنوات الناقلة، والنتائج المباشرة مع التحديث التلقائي.`;
+const title = `مباريات اليوم ${formatDateTitle(day.matches[0]?.utcDate ?? new Date().toISOString(), tz)} بث مباشر — جدول المباريات والقنوات الناقلة | ${cfg.brandNameAr}`;
+const description = `جدول مباريات اليوم ${formatDateTitle(day.matches[0]?.utcDate ?? new Date().toISOString(), tz)} بث مباشر بتوقيت ${tzLabel(tz)}: ${stats.total} مباراة${stats.live ? ` منها ${stats.live} جارية الآن` : ""}. مواعيد المباريات، القنوات الناقلة، ونتائج مباريات اليوم لحظة بلحظة مع التحديث التلقائي.`;
 
 const schema = {
   "@context": "https://schema.org",
@@ -142,6 +142,11 @@ const schema = {
           اضغط على أي مباراة للانتقال إلى صفحتها الكاملة، حيث تجد القناة الناقلة،
           وملعب المباراة، ووقت الانطلاق بتوقيتات مختلفة، إضافة إلى روابط بقية
           مباريات نفس البطولة.
+        </p>
+                  <p>
+          تبحث عن <strong>بث مباشر مباريات اليوم</strong>؟ ستجد هنا موعد كل لقاء، القناة
+          الناقلة له، ونتيجته أولا بأول، إضافة إلى <a href="/matches/tomorrow/">مباريات الغد</a>
+          و<a href="/matches/yesterday/">نتائج مباريات الأمس</a>.
         </p>
         <p class="small muted">
           المواعيد المعروضة محسوبة على أساس توقيت {tzLabel(tz)}، ويمكن تغييره من صفحة المباراة.

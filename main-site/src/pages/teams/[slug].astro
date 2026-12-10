@@ -43,7 +43,7 @@ Astro.response.headers.set(
   "public, max-age=0, s-maxage=180, stale-while-revalidate=900",
 );
 
-const title = `مباريات ${team.nameAr} — الجدول والنتائج والقنوات | ${cfg.brandNameAr}`;
+const title = `مباريات ${team.nameAr} اليوم بث مباشر — الجدول والنتائج والقنوات الناقلة | ${cfg.brandNameAr}`;
 const description = upcoming[0]
   ? `موعد مباراة ${team.nameAr} القادمة: ${formatDateLong(upcoming[0].utcDate, tz)} ضد ${teamSlugOf(upcoming[0].home.name) === slug ? upcoming[0].away.nameAr : upcoming[0].home.nameAr}. الجدول الكامل والنتائج بتوقيت ${tzLabel(tz)}.`
   : `جدول مباريات ${team.nameAr} ونتائجها الأخيرة في ${comps.slice(0, 2).join(" و")}، مع القنوات الناقلة بتوقيت ${tzLabel(tz)}.`;

@@ -11,6 +11,7 @@ import { crestSrc } from "@shared/logos";
 import {
   formatTime,
   formatDateLong,
+  formatDateTitle,
   statusLabel,
   isLive,
   tzLabel,
@@ -50,12 +51,12 @@ const timeAr = formatTime(match.utcDate, tz);
 
 const titleBase = `${match.home.nameAr} ضد ${match.away.nameAr}`;
 const title = hasScore
-  ? `${titleBase} ${match.score.home}-${match.score.away} — ${match.competition.nameAr} | ${cfg.brandNameAr}`
-  : `${titleBase} — موعد المباراة والقناة الناقلة | ${cfg.brandNameAr}`;
+  ? `${titleBase} ${match.score.home}-${match.score.away} — نتيجة مباراة ${match.competition.nameAr} | ${cfg.brandNameAr}`
+  : `${titleBase} بث مباشر ${formatDateTitle(match.utcDate, tz)} — موعد المباراة والقناة الناقلة | ${cfg.brandNameAr}`;
 
 const description = finished && hasScore
-  ? `نتيجة مباراة ${titleBase} في ${match.competition.nameAr} انتهت ${match.score.home}-${match.score.away}. التفاصيل الكاملة، الملعب، والقناة الناقلة.`
-  : `موعد مباراة ${titleBase} في ${match.competition.nameAr} يوم ${dateAr} الساعة ${timeAr} بتوقيت ${tzLabel(tz)}${channelNameAr ? `، على ${channelNameAr}` : ""}. التفاصيل والقناة الناقلة.`;
+  ? `نتيجة مباراة ${titleBase} في ${match.competition.nameAr} انتهت ${match.score.home}-${match.score.away}. التفاصيل الكاملة، الملعب، والقناة الناقلة، وموعد المباراة بتوقيت ${tzLabel(tz)}.`
+  : `موعد مباراة ${titleBase} بث مباشر في ${match.competition.nameAr} يوم ${dateAr} الساعة ${timeAr} بتوقيت ${tzLabel(tz)}${channelNameAr ? `، على ${channelNameAr}` : ""}. القناة الناقلة، الملعب، وطريقة مشاهدة المباراة.`;
 
 // Related: same competition, same day, excluding this fixture.
 const day = await getDayMatches(0, tz);

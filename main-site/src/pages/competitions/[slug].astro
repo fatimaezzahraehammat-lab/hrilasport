@@ -40,8 +40,8 @@ const allMatches = sections.flatMap((s) => s.matches);
 const teams = collectTeams(allMatches).slice(0, 24);
 const origin = sections[0]?.origin ?? "seed";
 
-const title = `${comp.nameAr} — جدول المباريات والنتائج | ${cfg.brandNameAr}`;
-const description = `مباريات ${comp.nameAr} ونتائجها: ${allMatches.length > 0 ? `${allMatches.length} مباراة في الأيام القريبة، ` : ""}المواعيد والقنوات الناقلة بتوقيت ${tzLabel(tz)}.`;
+const title = `مباريات ${comp.nameAr} اليوم بث مباشر — الجدول والقنوات الناقلة والنتائج | ${cfg.brandNameAr}`;
+const description = `جدول مباريات ${comp.nameAr} اليوم وغداً ونتائج الأمس: ${allMatches.length > 0 ? `${allMatches.length} مباراة في الأيام القريبة، ` : ""}المواعيد والقنوات الناقلة بث مباشر بتوقيت ${tzLabel(tz)}.`;
 
 Astro.response.headers.set(
   "cache-control",
