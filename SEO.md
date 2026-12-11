@@ -14,8 +14,8 @@ Measured on `hrilasport.pages.dev` / `hrilasport-watch.pages.dev`, 11 Dec 2026:
 
 | Thing | State |
 | --- | --- |
-| Indexable pages (main) | ~65 URLs: 3 day hubs, 25 competitions, ~17 teams, ~8 match pages, 27 h2h pairs (varies daily) |
-| Indexable pages (watch) | 12 channel hubs + the subset of matches with a playable source |
+| Indexable pages (main) | 163 URLs in the sitemap: day hubs, 35 competitions, ~96 teams, 71 match pages, 48 h2h pairs (varies daily) |
+| Indexable pages (watch) | 12 channel hubs + the matches with a playable source (37 URLs at last check) |
 | Rendering | SSR on Cloudflare Workers, so fixtures are live, not baked at build |
 | Titles / descriptions | Unique per page, Arabic, date and team specific |
 | Canonical | Every page, absolute `pages.dev` URL |
@@ -24,8 +24,8 @@ Measured on `hrilasport.pages.dev` / `hrilasport-watch.pages.dev`, 11 Dec 2026:
 | IndexNow | Pinged on every deploy (Bing, Yandex, Seznam, Naver) |
 | robots.txt | Allows crawl, disallows `/search/`, `/404/`, `/crest` |
 | Core Web Vitals | Earlier Lighthouse run: 1.0 on all audited pages; needs re-running after each release |
-| Analytics | **None configured** |
-| Search Console | **Not verified** |
+| Analytics | **None configured** (beacon ready, waiting on a token) |
+| Search Console | **Not verified** (meta tag ready, waiting on a token) |
 | Custom domain | **None — both sites are on `pages.dev`** |
 
 The honest summary: the technical foundation is solid and better than most
@@ -84,6 +84,15 @@ whether it ranks, not the markup.
   time on every request, which teaches Google to ignore the field. Each entry
   now carries the date its content actually changed (the fixture date for a
   match page, the newest fixture for a competition or team).
+- **Wrong-day tables are rejected.** The source intermittently answers
+  `/matches-tomorrow/` with the today page, which made the site publish today's
+  fixtures as tomorrow's under URLs that died a day later (23 of 164 sitemap
+  URLs answered 404 at one point). A day that repeats today's fixtures is now
+  refused and reported as "not published yet", and the cache keys were
+  versioned so the wrong tables already stored could never be served again.
+- **No internal strings on screen.** A failed day used to print the raw library
+  error ("retry backing off") in an Arabic banner. The reason now goes to the
+  Worker log and the page shows a calm Arabic message.
 
 
 ---

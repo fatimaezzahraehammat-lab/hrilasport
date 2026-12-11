@@ -1,11 +1,5 @@
-Keep internal errors out of the Arabic pages
+Record the measured page counts in the plan
 
-The day page for a date the source cannot serve was showing the raw library
-message ("source temporarily unavailable (retry backing off)") inside an Arabic
-red banner. A visitor cannot act on an English internal string.
-
-- the failure reason now goes to the Worker log; the page carries a calm Arabic
-  message with no internals in it.
-- a future day with no data is reported as "not published yet" rather than as a
-  red error, and its empty state points the visitor at today's fixtures.
-- DEPLOYMENT.md documents the duplicate-day guard added in the previous commit.
+SEO.md claimed ~65 indexable URLs; the sitemap now publishes 163 on the main
+origin and 37 on the watch origin, all verified 200. Also records the
+wrong-day rejection and the removal of internal error strings from pages.
