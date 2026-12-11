@@ -4,7 +4,12 @@ import Header from "../../components/Header.astro";
 import Footer from "../../components/Footer.astro";
 import MatchCard from "../../components/MatchCard.astro";
 import DemoBanner from "../../components/DemoBanner.astro";
-import { getMatchesForDate, encodeMatchSlug, teamSlugOf } from "@shared/fixtures";
+import {
+  getMatchesForDate,
+  encodeMatchSlug,
+  teamSlugOf,
+  legacyTeamSlug,
+} from "@shared/fixtures";
 import { crestSrc } from "@shared/logos";
 import { readConfig } from "@shared/config";
 import { dayKeyFor, tzLabel, formatDateLong } from "@shared/format";
@@ -23,6 +28,18 @@ const all: Match[] = results.flatMap((r) => r.matches);
 const mine = all.filter((m) => teamSlugOf(m.home.name) === slug || teamSlugOf(m.away.name) === slug);
 
 if (mine.length === 0) {
+  // Backwards compatibility: team URLs used to be hashes (`t-16gom7r`). Any
+  // link or sitemap entry still pointing at one is redirected permanently to
+  // the readable URL instead of becoming a dead end.
+  if (/^t-[a-z0-9]+$/.test(slug)) {
+    for (const m of all) {
+      for (const t of [m.home, m.away]) {
+        if (legacyTeamSlug(t.name) === slug) {
+          return Astro.redirect(`/teams/${encodeURIComponent(teamSlugOf(t.name))}/`, 301);
+        }
+      }
+    }
+  }
   return Astro.redirect("/404/", 302);
 }
 

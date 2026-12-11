@@ -1,6 +1,6 @@
 import type { APIRoute } from "astro";
 import { readConfig } from "@shared/config";
-import { getMatchesForDate, encodeMatchSlug, collectTeams, activeProviderName } from "@shared/fixtures";
+import { getMatchesForDate, encodeMatchSlug, collectTeams, teamSlugOf, activeProviderName } from "@shared/fixtures";
 import { indexableCompetitions } from "@shared/competitions";
 import { dayKeyFor } from "@shared/format";
 
@@ -44,19 +44,40 @@ export const GET: APIRoute = async () => {
 
   entries.push({ loc: `${site}/teams/`, changefreq: "daily", priority: "0.6" });
 
-  // Only teams that actually appear today get a URL — no empty shells.
+  // Every match the source actually publishes (yesterday, today, tomorrow),
+  // not just today's: those pages exist, are unique and are linked from the
+  // day hubs. Advertising only 8 of 27 fixtures left most of the site's real
+  // content undiscoverable.
+  const windowOffsets = activeProviderName() === "koora" ? [-1, 0, 1] : [0, 1, 2, 3];
+  const teamSeen = new Set<string>();
+  const pairSeen = new Set<string>();
   try {
-    const todayData = await getMatchesForDate(today);
-    const teams = collectTeams(todayData.matches);
-    for (const t of teams) {
-      entries.push({ loc: `${site}/teams/${t.slug}/`, changefreq: "daily", priority: "0.6" });
-    }
-    for (const m of todayData.matches) {
-      entries.push({
-        loc: `${site}/match/${encodeMatchSlug(m)}/`,
-        changefreq: "hourly",
-        priority: "0.8",
-      });
+    for (const offset of windowOffsets) {
+      const data = await getMatchesForDate(dayKeyFor(offset as any));
+      for (const t of collectTeams(data.matches)) {
+        if (teamSeen.has(t.slug)) continue;
+        teamSeen.add(t.slug);
+        entries.push({
+          loc: `${site}/teams/${encodeURIComponent(t.slug)}/`,
+          changefreq: "daily",
+          priority: "0.6",
+        });
+      }
+      for (const m of data.matches) {
+        entries.push({
+          loc: `${site}/match/${encodeURIComponent(encodeMatchSlug(m))}/`,
+          changefreq: offset === 0 ? "hourly" : "daily",
+          priority: offset === 0 ? "0.9" : "0.7",
+        });
+        const pair = `${teamSlugOf(m.home.name)}-vs-${teamSlugOf(m.away.name)}`;
+        if (pairSeen.has(pair)) continue;
+        pairSeen.add(pair);
+        entries.push({
+          loc: `${site}/h2h/${encodeURIComponent(pair)}/`,
+          changefreq: "daily",
+          priority: "0.7",
+        });
+      }
     }
   } catch {
     // A data outage must not break the sitemap.

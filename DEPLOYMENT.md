@@ -109,6 +109,9 @@ attached:
 | --- | --- | --- |
 | `PUBLIC_SITE_URL` | `https://hrilasport.pages.dev` | Canonical origin for the main site |
 | `PUBLIC_WATCH_URL` | `https://hrilasport-watch.pages.dev` | Where match pages send viewers |
+| `PUBLIC_GSC_VERIFICATION` | unset | Google Search Console meta token; the tag renders only when set |
+| `PUBLIC_BING_VERIFICATION` | unset | Bing Webmaster meta token (`msvalidate.01`) |
+| `PUBLIC_CF_ANALYTICS_TOKEN` | unset | Cloudflare Web Analytics beacon; the script renders only when set |
 | `PUBLIC_BRAND_AR` | `هريلا سبورت` | Arabic brand name in titles |
 | `PUBLIC_BRAND` | `HrilaSport` | Latin brand name |
 | `DATA_PROVIDER` | `auto` (resolves to `koora`) | Fixture provider |

@@ -120,6 +120,24 @@ schemas.push(orgSchema, siteSchema);
 
     <link rel="alternate" type="application/rss+xml" title="هريلا سبورت" href="/rss.xml" />
 
+    {/* Verification tokens come from environment variables only, so no
+        placeholder can ever ship. The owner pastes the token in the Pages
+        dashboard; nothing needs a rebuild of code. */}
+    {cfg.gscVerification && (
+      <meta name="google-site-verification" content={cfg.gscVerification} />
+    )}
+    {cfg.bingVerification && <meta name="msvalidate.01" content={cfg.bingVerification} />}
+
+    {/* Cloudflare Web Analytics: free, cookieless, no consent banner needed.
+        Renders only when a token is configured. */}
+    {cfg.cfAnalyticsToken && (
+      <script
+        defer
+        src="https://static.cloudflareinsights.com/beacon.min.js"
+        data-cf-beacon={`{"token":"${cfg.cfAnalyticsToken}"}`}
+      />
+    )}
+
     {
       schemas.map((s) => (
         <script type="application/ld+json" set:html={JSON.stringify(s)} />

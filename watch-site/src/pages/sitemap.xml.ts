@@ -1,7 +1,7 @@
 import type { APIRoute } from "astro";
 import { readConfig } from "@shared/config";
 import { getDayMatches, encodeMatchSlug } from "@shared/fixtures";
-import { CHANNELS } from "@shared/channels";
+import { CHANNELS, getChannelById, selectRenderableSources } from "@shared/channels";
 import { dayKeyFor, DEFAULT_TZ, type DayOffset } from "@shared/format";
 
 /**
@@ -30,9 +30,14 @@ export const GET: APIRoute = async ({ site }) => {
     try {
       const { matches } = await getDayMatches(offset, DEFAULT_TZ);
       for (const m of matches) {
+        // Submit only pages that actually have a player. The rest are
+        // `noindex` on the page itself (see watch/[match].astro); listing them
+        // here would contradict that and waste crawl budget on thin pages.
+        const ch = m.channelId ? getChannelById(m.channelId) : undefined;
+        if (!ch || selectRenderableSources(ch).length === 0) continue;
         entries.push({
           loc: `${origin}/watch/${encodeURIComponent(encodeMatchSlug(m))}/`,
-          changefreq: offset === 0 ? "hourly" : offset < 0 ? "daily" : "daily",
+          changefreq: offset === 0 ? "hourly" : "daily",
           priority: offset === 0 ? "0.8" : "0.6",
         });
       }

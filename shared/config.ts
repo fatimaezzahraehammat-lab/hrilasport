@@ -43,6 +43,12 @@ export interface AppConfig {
   watchUrl: string;
   brandNameAr: string;
   brandName: string;
+  /** Google Search Console verification token (the content value of the meta tag). */
+  gscVerification: string | null;
+  /** Bing Webmaster verification token (meta tag content value). */
+  bingVerification: string | null;
+  /** Cloudflare Web Analytics beacon token. Free, cookieless, no consent banner. */
+  cfAnalyticsToken: string | null;
   /** Hours a finished day's data stays cached. */
   finishedTtl: number;
   /** Seconds live data stays cached. */
@@ -61,6 +67,9 @@ export function readConfig(): AppConfig {
     watchUrl: e.PUBLIC_WATCH_URL || "https://hrilasport-watch.pages.dev",
     brandNameAr: e.PUBLIC_BRAND_AR || "هريلا سبورت",
     brandName: e.PUBLIC_BRAND || "HrilaSport",
+    gscVerification: e.PUBLIC_GSC_VERIFICATION || null,
+    bingVerification: e.PUBLIC_BING_VERIFICATION || null,
+    cfAnalyticsToken: e.PUBLIC_CF_ANALYTICS_TOKEN || null,
     finishedTtl: Number(e.TTL_FINISHED || 86400),
     liveTtl: Number(e.TTL_LIVE || 30),
     upcomingTtl: Number(e.TTL_UPCOMING || 300),

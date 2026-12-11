@@ -219,16 +219,41 @@ function sanitizeId(id: string): string {
 }
 
 /**
- * Public URL segment for a match.
+ * Readable, path-safe fragment of a team name.
  *
- * The source supplies Arabic team names, which produce an empty Latin slug.
- * Rather than emit "-vs--" for every Arabic fixture, fall back to the match id,
- * which is already stable and unique. Readable when we have Latin names,
- * correct when we do not.
+ * Most names arrive in Arabic. The old behaviour fell back to a hash
+ * (`t-16gom7r`), which is unreadable in the address bar, unhelpful in a SERP
+ * snippet, and identical for nobody. Arabic URL segments are valid and render
+ * right-to-left in search results, so the Arabic name is used directly when
+ * there is no Latin form.
+ *
+ * Diacritics, tatweel and bidi control characters are removed because they
+ * would make two spellings of the same team produce different URLs.
+ */
+function readableSlug(name: string): string {
+  const cleaned = name
+    .normalize("NFKC")
+    .replace(/[\u064B-\u0652\u0670\u0640]/g, "")
+    .replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, "");
+
+  const latin = latinSlug(cleaned);
+  if (latin) return latin;
+
+  return cleaned
+    .replace(/[^\p{L}\p{N}]+/gu, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 60);
+}
+
+/**
+ * Public URL segment for a match: `home-vs-away-id`.
+ *
+ * The id suffix keeps the URL stable and unique even if two fixtures in
+ * different competitions share team names on the same day.
  */
 export function encodeMatchSlug(m: Match): string {
-  const home = latinSlug(m.home.name);
-  const away = latinSlug(m.away.name);
+  const home = readableSlug(m.home.name);
+  const away = readableSlug(m.away.name);
   const short = sanitizeId(m.id);
   if (home && away) return `${home}-vs-${away}-${short}`;
   return short;
@@ -288,10 +313,15 @@ export async function getTeamMatches(
 }
 
 export function teamSlugOf(name: string): string {
-  const latin = latinSlug(name);
-  if (latin) return latin;
-  // Arabic names have no Latin form; hash gives a stable, collision-resistant
-  // segment that survives restarts and redeploys.
+  const readable = readableSlug(name);
+  if (readable) return readable;
+  // Only reached for names with no letters or digits at all; a hash is then
+  // the only stable option.
+  return `t-${stableHash(name.trim())}`;
+}
+
+/** Legacy hashed URL (`/teams/t-xxxx/`) for a team name, used for redirects. */
+export function legacyTeamSlug(name: string): string {
   return `t-${stableHash(name.trim())}`;
 }
 

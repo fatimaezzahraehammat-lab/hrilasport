@@ -3,7 +3,7 @@ import Base from "../../layouts/Base.astro";
 import WatchPlayer from "../../components/WatchPlayer.astro";
 import { readConfig } from "@shared/config";
 import { getMatchById, getDayMatches, encodeMatchSlug } from "@shared/fixtures";
-import { getChannelById } from "@shared/channels";
+import { getChannelById, selectRenderableSources } from "@shared/channels";
 import { crestSrc } from "@shared/logos";
 import ShareRow from "../../components/ShareRow.astro";
 import { formatDateLong, formatDateTitle, formatTime, isLive, statusLabel, tzLabel, DEFAULT_TZ } from "@shared/format";
@@ -23,6 +23,17 @@ const match = rawMatch ? await getMatchById(rawMatch, tz) : null;
 if (!match) {
   Astro.response.status = 404;
 }
+
+/**
+ * A match page with no playable source has nothing to offer a searcher: it is
+ * the same fixture data as the main site, minus the thing the page exists for.
+ * Indexing those pages (about a third of a day's fixtures) is exactly the thin
+ * content that drags a whole site's quality signal down, so they are
+ * `noindex, follow` — still crawlable, still a working internal link, just not
+ * submitted as a result.
+ */
+const playable = channel ? selectRenderableSources(channel).length > 0 : false;
+const noindex = !match || !playable;
 const channel = match?.channelId ? getChannelById(match.channelId) : undefined;
 const channelNameAr = channel?.nameAr ?? match?.channelLabel ?? null;
 
@@ -102,7 +113,14 @@ if (match) {
 const schema = schemas.length > 0 ? schemas : undefined;
 ---
 
-<Base title={title} description={description} canonicalPath={canonicalPath} ogType="article" schema={schema}>
+<Base
+  title={title}
+  description={description}
+  canonicalPath={canonicalPath}
+  ogType="article"
+  noindex={noindex}
+  schema={schema}
+>
   <article>
     {match ? (
       <>

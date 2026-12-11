@@ -88,6 +88,18 @@ if (schema) schemas.push(...(Array.isArray(schema) ? schema : [schema]));
     <link rel="alternate" hreflang="x-default" href={canonical} />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="manifest" href="/manifest.webmanifest" />
+    {/* Emitted only when the owner sets the env var; no placeholder can ship. */}
+    {cfg.gscVerification && (
+      <meta name="google-site-verification" content={cfg.gscVerification} />
+    )}
+    {cfg.bingVerification && <meta name="msvalidate.01" content={cfg.bingVerification} />}
+    {cfg.cfAnalyticsToken && (
+      <script
+        defer
+        src="https://static.cloudflareinsights.com/beacon.min.js"
+        data-cf-beacon={`{"token":"${cfg.cfAnalyticsToken}"}`}
+      />
+    )}
     {schemas.map((s) => <script type="application/ld+json" set:html={JSON.stringify(s)} />)}
   </head>
   <body>

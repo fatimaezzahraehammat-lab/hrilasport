@@ -1,0 +1,433 @@
+---
+import Base from "../../layouts/Base.astro";
+import Header from "../../components/Header.astro";
+import Footer from "../../components/Footer.astro";
+import MatchCard from "../../components/MatchCard.astro";
+import DemoBanner from "../../components/DemoBanner.astro";
+import { getMatchesForDate, encodeMatchSlug, teamSlugOf } from "@shared/fixtures";
+import { readConfig } from "@shared/config";
+import { getChannelById } from "@shared/channels";
+import { crestSrc } from "@shared/logos";
+import {
+  formatTime,
+  formatDateLong,
+  formatDateTitle,
+  tzLabel,
+  isLive,
+} from "@shared/format";
+import { dayKeyFor } from "@shared/format";
+import { resolveTz } from "../../lib/page";
+import type { Match, Team } from "@shared/types";
+
+/**
+ * Matchup page ("A ضد B").
+ *
+ * The match page answers "when does this fixture kick off". This page answers
+ * the broader query — the meeting itself plus both teams' form around it — and
+ * it keeps one stable URL for the pair, which the match page cannot offer since
+ * its URL is tied to a single id.
+ *
+ * Deliberately not generated for pairs that never meet in the data window: a
+ * page that has nothing to say about a matchup is a thin page.
+ */
+
+const cfg = readConfig();
+const tz = resolveTz(Astro.url);
+const pair = Astro.params.pair ?? "";
+
+const parts = pair.split("-vs-");
+if (parts.length !== 2 || !parts[0] || !parts[1]) return Astro.redirect("/404/", 302);
+const [aSlug, bSlug] = parts;
+if (aSlug === bSlug) return Astro.redirect("/404/", 302);
+
+const offsets = [-3, -2, -1, 0, 1, 2, 3];
+const keys = offsets.map((o) => dayKeyFor(o as any, tz));
+const results = await Promise.all(keys.map((k) => getMatchesForDate(k, tz)));
+const all: Match[] = results.flatMap((r) => r.matches);
+const origin = results.find((r) => r.matches.length > 0)?.origin ?? "unavailable";
+const note = results.find((r) => r.note)?.note;
+
+const includes = (m: Match, slug: string) =>
+  teamSlugOf(m.home.name) === slug || teamSlugOf(m.away.name) === slug;
+
+const aMatches = all.filter((m) => includes(m, aSlug));
+const bMatches = all.filter((m) => includes(m, bSlug));
+
+const teamOf = (slug: string): Team | null => {
+  for (const m of all) {
+    if (teamSlugOf(m.home.name) === slug) return m.home;
+    if (teamSlugOf(m.away.name) === slug) return m.away;
+  }
+  return null;
+};
+
+const teamA = teamOf(aSlug);
+const teamB = teamOf(bSlug);
+if (!teamA || !teamB) return Astro.redirect("/404/", 302);
+
+// Fixtures where the two teams actually meet.
+const meetings = all
+  .filter((m) => includes(m, aSlug) && includes(m, bSlug))
+  .sort((x, y) => x.utcDate.localeCompare(y.utcDate));
+
+if (meetings.length === 0) return Astro.redirect("/404/", 302);
+
+const liveMeeting = meetings.find((m) => isLive(m.status));
+const upcoming = meetings.filter((m) => m.status !== "FINISHED" && !isLive(m.status));
+const played = meetings.filter((m) => m.status === "FINISHED").reverse();
+const focus = liveMeeting ?? upcoming[0] ?? played[0];
+
+// Names in match order for the focus fixture (home/away can swap between
+// meetings, so the heading follows the fixture, not the URL segment order).
+const focusHome = teamSlugOf(focus.home.name) === aSlug ? teamA : teamB;
+const focusAway = focusHome === teamA ? teamB : teamA;
+
+const channel = getChannelById(focus.channelId);
+const channelNameAr = channel?.nameAr ?? focus.channelLabel ?? null;
+const hasScore = focus.score.home != null && focus.score.away != null;
+
+const otherForA = aMatches
+  .filter((m) => m.id !== focus.id)
+  .sort((x, y) => y.utcDate.localeCompare(x.utcDate))
+  .slice(0, 5);
+const otherForB = bMatches
+  .filter((m) => m.id !== focus.id)
+  .sort((x, y) => y.utcDate.localeCompare(x.utcDate))
+  .slice(0, 5);
+
+const titleBase = `${focusHome.nameAr} ضد ${focusAway.nameAr}`;
+const title = hasScore
+  ? `${titleBase} — المواجهة والنتيجة ونتائج الفريقين | ${cfg.brandNameAr}`
+  : `${titleBase} بث مباشر — المواجهة وموعد المباراة والقناة الناقلة | ${cfg.brandNameAr}`;
+
+const description = hasScore
+  ? `كل ما يخص مواجهة ${titleBase}: النتيجة ${focus.score.home}-${focus.score.away} في ${focus.competition.nameAr} يوم ${formatDateLong(focus.utcDate, tz)}، مع آخر نتائج ${teamA.nameAr} و${teamB.nameAr} ومبارياتهما القادمة.`
+  : `مواجهة ${titleBase} في ${focus.competition.nameAr}: موعد المباراة يوم ${formatDateLong(focus.utcDate, tz)} الساعة ${formatTime(focus.utcDate, tz)} بتوقيت ${tzLabel(tz)}${channelNameAr ? `، على ${channelNameAr}` : ""}، مع مباريات الفريقين القادمة ونتائجهما الأخيرة.`;
+
+Astro.response.headers.set(
+  "cache-control",
+  "public, max-age=0, s-maxage=300, stale-while-revalidate=1800",
+);
+
+const site = cfg.siteUrl.replace(/\/$/, "");
+const canonicalPath = `/h2h/${pair}/`;
+
+const schema = {
+  "@context": "https://schema.org",
+  "@type": "ItemList",
+  name: `${titleBase} — المواجهات`,
+  url: site + canonicalPath,
+  inLanguage: "ar",
+  numberOfItems: meetings.length,
+  itemListElement: meetings.slice(0, 10).map((m, i) => ({
+    "@type": "ListItem",
+    position: i + 1,
+    url: `${site}/match/${encodeMatchSlug(m)}/`,
+    name: `${m.home.nameAr} ضد ${m.away.nameAr} — ${formatDateTitle(m.utcDate, tz)}`,
+  })),
+};
+
+const breadcrumbs = {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  itemListElement: [
+    { "@type": "ListItem", position: 1, name: "الرئيسية", item: site + "/" },
+    {
+      "@type": "ListItem",
+      position: 2,
+      name: focus.competition.nameAr,
+      item: `${site}/competitions/${focus.competition.slug}/`,
+    },
+    { "@type": "ListItem", position: 3, name: titleBase, item: site + canonicalPath },
+  ],
+};
+
+const watchHref = `${cfg.watchUrl.replace(/\/$/, "")}/watch/${encodeURIComponent(encodeMatchSlug(focus))}/`;
+const matchHref = `/match/${encodeMatchSlug(focus)}/`;
+---
+
+<Base
+  title={title}
+  description={description}
+  canonicalPath={canonicalPath}
+  ogType="article"
+  schema={[schema, breadcrumbs]}
+>
+  <Header />
+  <main class="main" id="main">
+    <div class="wrap stack">
+      <nav class="crumbs" aria-label="مسار التنقل">
+        <a href="/">الرئيسية</a>
+        <span aria-hidden="true">/</span>
+        <a href={`/competitions/${focus.competition.slug}/`}>{focus.competition.nameAr}</a>
+        <span aria-hidden="true">/</span>
+        <span>{titleBase}</span>
+      </nav>
+
+      <DemoBanner origin={origin} note={note} />
+
+      <article class="card hero">
+        <p class="hero__comp">{focus.competition.nameAr}</p>
+        <h1>{focusHome.nameAr} <span class="vs">ضد</span> {focusAway.nameAr}</h1>
+        <p class="hero__sub">
+          {hasScore
+            ? `انتهت ${focus.score.home}-${focus.score.away} — ${formatDateLong(focus.utcDate, tz)}`
+            : `موعد المباراة: ${formatDateLong(focus.utcDate, tz)} — ${formatTime(focus.utcDate, tz)} بتوقيت ${tzLabel(tz)}`}
+        </p>
+
+        <div class="crests">
+          <a class="crest" href={`/teams/${aSlug}/`}>
+            <span class="crest__img">
+              {teamA.crest ? <img src={crestSrc(teamA.crest)} alt={`${teamA.nameAr} — شعار الفريق`} width="64" height="64" /> : <span>{teamA.nameAr.slice(0, 1)}</span>}
+            </span>
+            <span class="crest__name">{teamA.nameAr}</span>
+          </a>
+          <span class="crests__vs" aria-hidden="true">ضد</span>
+          <a class="crest" href={`/teams/${bSlug}/`}>
+            <span class="crest__img">
+              {teamB.crest ? <img src={crestSrc(teamB.crest)} alt={`${teamB.nameAr} — شعار الفريق`} width="64" height="64" /> : <span>{teamB.nameAr.slice(0, 1)}</span>}
+            </span>
+            <span class="crest__name">{teamB.nameAr}</span>
+          </a>
+        </div>
+
+        <div class="cta">
+          <a class="btn btn--primary" href={matchHref}>تفاصيل المباراة</a>
+          {channel && <a class="btn btn--ghost" href={watchHref}>مشاهدة البث</a>}
+        </div>
+
+        {channelNameAr && (
+          <p class="hero__chan">
+            القناة الناقلة: <strong>{channelNameAr}</strong>
+            {focus.venue ? ` · ${focus.venue}` : ""}
+          </p>
+        )}
+      </article>
+
+      <section aria-labelledby="meet-h">
+        <div class="section-head">
+          <h2 id="meet-h">موعد مباراة {titleBase}</h2>
+        </div>
+        <ul class="list">
+          {meetings.map((m) => (
+            <li><MatchCard match={m} tz={tz} hideCompetition={false} /></li>
+          ))}
+        </ul>
+      </section>
+
+      <section class="card prose" aria-labelledby="about-h">
+        <h2 id="about-h">عن مواجهة {titleBase}</h2>
+        <p>
+          يلتقي {focusHome.nameAr} مع {focusAway.nameAr} في إطار
+          {focus.competition.nameAr} يوم {formatDateLong(focus.utcDate, tz)}.
+          تُلعب المباراة على ملعب {focus.venue ?? "لم يُعلن بعد"}، وتبدأ في تمام
+          الساعة {formatTime(focus.utcDate, tz)} بتوقيت {tzLabel(tz)}.
+        </p>
+        <p>
+          تابع صفحة المباراة قبل الانطلاق لمعرفة التشكيل المتوقع وحالة الفريقين،
+          وتُحدَّث النتيجة تلقائياً بعد صافرة البداية.
+          {channelNameAr
+            ? ` وتُنقل المباراة عبر ${channelNameAr}.`
+            : " ولم يُعلن الناقل الرسمي للمباراة بعد."}
+        </p>
+      </section>
+
+      {otherForA.length > 0 && (
+        <section aria-labelledby="a-h">
+          <div class="section-head">
+            <h2 id="a-h">مباريات {teamA.nameAr} الأخرى</h2>
+            <a class="small muted" href={`/teams/${aSlug}/`}>كل مبارياته</a>
+          </div>
+          <ul class="list">
+            {otherForA.map((m) => <li><MatchCard match={m} tz={tz} hideCompetition={false} /></li>)}
+          </ul>
+        </section>
+      )}
+
+      {otherForB.length > 0 && (
+        <section aria-labelledby="b-h">
+          <div class="section-head">
+            <h2 id="b-h">مباريات {teamB.nameAr} الأخرى</h2>
+            <a class="small muted" href={`/teams/${bSlug}/`}>كل مبارياته</a>
+          </div>
+          <ul class="list">
+            {otherForB.map((m) => <li><MatchCard match={m} tz={tz} hideCompetition={false} /></li>)}
+          </ul>
+        </section>
+      )}
+
+      <section class="card links" aria-labelledby="more-h">
+        <h2 id="more-h">صفحات ذات صلة</h2>
+        <ul>
+          <li><a href={`/teams/${aSlug}/`}>جدول مباريات {teamA.nameAr} ونتائجه</a></li>
+          <li><a href={`/teams/${bSlug}/`}>جدول مباريات {teamB.nameAr} ونتائجه</a></li>
+          <li><a href={`/competitions/${focus.competition.slug}/`}>مباريات {focus.competition.nameAr} اليوم</a></li>
+          <li><a href="/matches/">كل مباريات اليوم بث مباشر</a></li>
+        </ul>
+      </section>
+    </div>
+  </main>
+  <Footer />
+</Base>
+
+<style>
+  .crumbs {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 12.5px;
+    color: var(--text-3);
+  }
+  .crumbs a:hover {
+    color: var(--lime);
+  }
+
+  .hero {
+    padding: 22px 20px;
+    text-align: center;
+  }
+
+  .hero__comp {
+    margin: 0 0 6px;
+    font-size: 12.5px;
+    color: var(--lime);
+    font-weight: 600;
+  }
+
+  .hero h1 {
+    font-size: clamp(1.2rem, 1rem + 1vw, 1.7rem);
+  }
+
+  .vs {
+    color: var(--text-3);
+    font-weight: 400;
+    font-size: 0.75em;
+    padding-inline: 4px;
+  }
+
+  .hero__sub {
+    margin: 8px 0 0;
+    font-size: 13.5px;
+    color: var(--text-2);
+  }
+
+  .crests {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    margin: 18px 0 6px;
+  }
+
+  .crest {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 7px;
+    max-width: 130px;
+  }
+
+  .crest__img {
+    width: 64px;
+    height: 64px;
+    border-radius: 50%;
+    background: var(--ink-500);
+    display: grid;
+    place-items: center;
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--text-2);
+    overflow: hidden;
+  }
+
+  .crest__img img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    padding: 6px;
+  }
+
+  .crest__name {
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.3;
+  }
+
+  .crests__vs {
+    font-size: 12px;
+    color: var(--text-3);
+  }
+
+  .cta {
+    display: flex;
+    justify-content: center;
+    gap: 9px;
+    flex-wrap: wrap;
+    margin-top: 14px;
+  }
+
+  .hero__chan {
+    margin: 12px 0 0;
+    font-size: 12.5px;
+    color: var(--text-3);
+  }
+
+  .hero__chan strong {
+    color: var(--text-1);
+    font-weight: 600;
+  }
+
+  .list {
+    display: grid;
+    gap: 7px;
+  }
+
+  .prose {
+    padding: 20px;
+  }
+
+  .prose h2,
+  .links h2 {
+    font-size: 1.05rem;
+    margin-bottom: 10px;
+  }
+
+  .prose p {
+    color: var(--text-2);
+    font-size: 14px;
+    line-height: 1.8;
+    margin-bottom: 0.8em;
+  }
+
+  .prose p:last-child {
+    margin-bottom: 0;
+  }
+
+  .links {
+    padding: 20px;
+  }
+
+  .links ul {
+    display: grid;
+    gap: 8px;
+  }
+
+  .links a {
+    font-size: 13.5px;
+    color: var(--text-2);
+  }
+
+  .links a:hover {
+    color: var(--lime);
+  }
+
+  @media (max-width: 420px) {
+    .crest__img {
+      width: 54px;
+      height: 54px;
+    }
+    .crest__name {
+      font-size: 12px;
+    }
+  }
+</style>

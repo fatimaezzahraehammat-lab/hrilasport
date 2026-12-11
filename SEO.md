@@ -1,0 +1,221 @@
+# SEO reality and plan — HrilaSport
+
+Written 11 December 2026. This file replaces a set of earlier "intelligence"
+documents that contained invented search volumes, invented SERP positions, and
+plans (PBNs, mass programmatic pages) that would get the domain deindexed. None
+of that is repeated here. Everything below is either measured or stated as an
+assumption.
+
+---
+
+## 1. Where the site actually stands
+
+Measured on `hrilasport.pages.dev` / `hrilasport-watch.pages.dev`, 11 Dec 2026:
+
+| Thing | State |
+| --- | --- |
+| Indexable pages (main) | ~65 URLs: 3 day hubs, 25 competitions, ~17 teams, ~8 match pages, 27 h2h pairs (varies daily) |
+| Indexable pages (watch) | 12 channel hubs + the subset of matches with a playable source |
+| Rendering | SSR on Cloudflare Workers, so fixtures are live, not baked at build |
+| Titles / descriptions | Unique per page, Arabic, date and team specific |
+| Canonical | Every page, absolute `pages.dev` URL |
+| Structured data | Organization, WebSite + SearchAction, CollectionPage/ItemList, SportsEvent, BreadcrumbList, SportsTeam |
+| Sitemaps | Both origins, bounded to the 3-day source window |
+| IndexNow | Pinged on every deploy (Bing, Yandex, Seznam, Naver) |
+| robots.txt | Allows crawl, disallows `/search/`, `/404/`, `/crest` |
+| Core Web Vitals | Earlier Lighthouse run: 1.0 on all audited pages; needs re-running after each release |
+| Analytics | **None configured** |
+| Search Console | **Not verified** |
+| Custom domain | **None — both sites are on `pages.dev`** |
+
+The honest summary: the technical foundation is solid and better than most
+competitors, but the site is on a shared `pages.dev` subdomain, has no
+measurement, and has very little content depth. Those three things decide
+whether it ranks, not the markup.
+
+---
+
+## 2. What is missing (ordered by impact)
+
+1. **A real domain.** This is the single biggest blocker. `pages.dev` is a
+   shared hostname: it inherits no topical authority, some SEO tooling and
+   spam filters treat it with suspicion, and you cannot build a brand or earn
+   links to it. Everything else in this document is second-order to this.
+2. **Search Console + Bing Webmaster.** Without them there is no index status,
+   no query data, no way to know whether any of this works. It takes ten
+   minutes to set up and it is free.
+3. **Content depth.** Right now every page is a table of fixtures. Competitors
+   that hold the top spots have years of pages, team pages with history, and
+   articles. One week cannot manufacture that.
+4. **Unique per-match social image.** Sharing a fixture to WhatsApp/Telegram
+   (how this niche actually spreads) shows a generic `og-default.png`. A
+   generated card with team names and the score would raise click-through.
+5. **Editorial pages.** No "how to watch", no league guides, no "what channel
+   is X on" explainers — the queries people type before they know a fixture.
+6. **Internal linking depth.** Match → team → competition → day is there, but
+   there is no archive ("results yesterday", "last 7 days") because the source
+   only publishes three days.
+7. **Durable content.** All value is time-decayed: a match URL is only useful
+   for a few hours. Nothing accumulates authority.
+
+---
+
+## 3. What was just fixed (this commit)
+
+- **Readable Arabic URLs.** Team pages were `/teams/t-16gom7r/`; they are now
+  `/teams/ريال-مدريد/`. Match URLs now carry both team names instead of a hash.
+  Old hashed URLs 301 to the new ones.
+- **Sitemap completeness.** It advertised only today's 8 fixtures. It now lists
+  every fixture in the published window plus every h2h pair (previously zero
+  h2h URLs were submitted).
+- **Thin watch pages are `noindex`.** A third of watch pages have no player;
+  submitting those as results was diluting quality signals. They are no longer
+  indexed or listed in the watch sitemap.
+- **Verification + analytics hooks.** `PUBLIC_GSC_VERIFICATION`,
+  `PUBLIC_BING_VERIFICATION` and `PUBLIC_CF_ANALYTICS_TOKEN` render their tags
+  only when set in the Pages environment — no placeholder can ship.
+- **Crawl waste removed.** `/crest?src=…` is disallowed for crawlers.
+
+---
+
+## 4. The honest answer about "rank in one week"
+
+What is realistic in 7 days:
+
+- the site is crawled and indexed (1–4 days for a new pages.dev origin, often
+  faster with IndexNow and a submitted sitemap);
+- long-tail fixture queries — "الأهلي ضد الزمالك اليوم", "موعد مباراة X" —
+  start producing impressions, because competition there is thin and the page
+  is the freshest result;
+- you learn, from real query data, which pages deserve investment.
+
+What is not realistic in 7 days:
+
+- ranking top-3 for `مباريات اليوم`, `بث مباشر`, `كورة لايف`, or any
+  broadcaster query. Those SERPs are held by domains with years of links and
+  millions of visits. A new `pages.dev` subdomain does not displace them in
+  seven days, and any plan that claims it would is selling you something.
+
+A defensible goal for week one: **indexed + first impressions**, not
+"dominating".
+
+---
+
+## 5. Seven-day sprint
+
+### Day 1 — measurement and indexing (owner action, ~30 min)
+
+1. Buy the domain for the main site and attach it to the `hrilasport` Pages
+   project (Custom domains → add → follow the DNS step). Keep
+   `hrilasport-watch.pages.dev` free, as agreed.
+2. Set `PUBLIC_SITE_URL` (the new domain) and `PUBLIC_WATCH_URL` on **both**
+   Pages projects, then redeploy.
+3. Google Search Console → add the new property → verify with the HTML tag →
+   paste the token into `PUBLIC_GSC_VERIFICATION` → redeploy → submit
+   `sitemap.xml`.
+4. Bing Webmaster Tools → import from Search Console (one click) → confirm the
+   `IndexNow` submissions are arriving.
+5. Cloudflare dashboard → Web Analytics → enable → copy the token into
+   `PUBLIC_CF_ANALYTICS_TOKEN` → redeploy.
+
+Do not skip step 1. Without it the rest of the sprint is wasted.
+
+### Day 2 — crawl sanity
+
+- Confirm in Search Console that both `sitemap.xml` files are "Success" and
+  that the URL count matches the sitemap.
+- Check "Page indexing" after 24 h. Fix anything reported as *Crawled –
+  currently not indexed* that has content worth indexing.
+- Re-run Lighthouse on `/`, a match page, a team page and a competition page.
+  Anything below 0.9 on mobile is a bug to fix that day, not later.
+
+### Day 3 — depth on the pages that already exist
+
+Add, server-rendered, to every match page (no new data source needed):
+
+- a short "كيف تشاهد" paragraph naming the channel and the kickoff in the
+  user's timezone;
+- the two teams' last results within the window (already fetched for h2h);
+- an FAQ block (`FAQPage` schema) answering "متى المباراة؟", "على أي قناة؟",
+  "ما النتيجة؟".
+
+This turns a table row into a page that can answer a query.
+
+### Day 4 — per-match social image
+
+Generate an OG card per fixture (team names + kickoff + score) at
+`/og/[match].png`, cache it at the edge, reference it in the page head. This is
+the highest-leverage CTR change for a niche that spreads through chat apps.
+
+### Day 5 — internal linking and hubs
+
+- Add "أمس / اليوم / غداً" blocks plus competition and team links on every
+  page.
+- Create a `/results/` hub listing the last three days of finished matches
+  (they exist already; they are just not linked as a set).
+
+### Day 6 — one genuinely useful article
+
+Write one long, honest page — e.g. "القنوات الناقلة للدوري السعودي 2026: الدليل
+الكامل". It targets the query people search *before* a fixture and it is the
+kind of page that can rank without freshness. One per week, not twenty at once.
+
+### Day 7 — review the data, not the vibes
+
+Read Search Console: impressions, queries, average position, and which pages
+were crawled but not indexed. Cut or merge anything thin. Decide the next
+week's content from that report.
+
+---
+
+## 6. After week one (the part that actually compounds)
+
+- **Custom domain + brand**: logotype, consistent NAP, a real About page, a
+  contact that answers.
+- **Team pages with history**: a season table per competition, top scorers,
+  form strings. This requires a second data source; it is the next real
+  engineering task.
+- **Links that are earned, not bought**: local football communities, Reddit
+  (r/arabsoccer), Telegram channels that link to schedules. No PBNs, no link
+  farms — those are exactly what gets a domain like this deindexed.
+- **Archive**: a bounded results archive (last 30 days) so pages accumulate
+  rather than expire, with canonical handling so it never becomes thin content.
+
+---
+
+## 7. Risks that cap this plan (stated plainly)
+
+1. **Hosting on a shared subdomain.** Until a real domain exists, ceiling is
+   low regardless of content quality.
+2. **The watch site's nature.** Google actively demotes and deindexes sites
+   that rebroadcast pay-TV feeds without rights. The sandbox protects visitors
+   from ad pop-ups; it does not protect the domain from a manual action. If
+   ranking durability matters, the player pages need licensed or
+   rights-holder-embeddable sources. This is a business decision, not a
+   technical one.
+3. **Third-party data dependency.** The fixture source can change markup or
+   block the scraper at any time. `shared/cache.ts` now degrades gracefully,
+   but it cannot invent data that was never fetched.
+4. **Arabic SEO is not a trick.** There is no keyword-stuffing shortcut:
+   volume in the earlier documents was fabricated and has been deleted.
+
+---
+
+## 8. How to verify claims in this file
+
+```bash
+# page inventory
+curl -s https://hrilasport.pages.dev/sitemap.xml | grep -c "<loc>"
+
+# indexability of one page
+curl -s https://hrilasport.pages.dev/match/<slug>/ | grep -o '<meta name="robots"[^>]*>'
+
+# structured data presence
+curl -s https://hrilasport.pages.dev/ | grep -o 'application/ld+json' | wc -l
+
+# regression gate (data, slugs, sandbox policy, cache resilience)
+cd main-site && npm run verify
+```
+
+If a number in this document and a number from those commands disagree, the
+command is right.

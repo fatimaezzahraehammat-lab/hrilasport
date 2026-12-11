@@ -11,6 +11,7 @@ Allow: /
 
 # Player pages are date-bounded; anything outside the window is a 404.
 Disallow: /404/
+Disallow: /crest
 
 Sitemap: ${origin}/sitemap.xml
 `;

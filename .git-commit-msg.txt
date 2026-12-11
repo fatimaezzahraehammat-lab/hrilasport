@@ -1,0 +1,28 @@
+Make URLs readable, submit the whole window, and stop indexing thin pages
+
+SEO fixes, all verified by `npm run verify` and both builds:
+
+- team and match URLs were hashes (`/teams/t-16gom7r/`, match URLs with no team
+  names). They now use the readable name: `/teams/ريال-مدريد/`,
+  `/match/الأهلي-vs-الزمالك-<id>/`. Arabic segments are valid and display in
+  the SERP; diacritics/tatweel/bidi marks are stripped so one team cannot
+  produce two URLs. Legacy hashed team URLs 301 to the readable one.
+- the main sitemap advertised only today's 8 fixtures and zero h2h pages. It
+  now lists every fixture in the published window, every team that appears in
+  it, and every h2h pair, with UTF-8-encoded locations.
+- watch pages without a playable source are `noindex, follow` (about a third
+  of a day's fixtures) and are no longer listed in the watch sitemap: thin
+  pages were diluting quality signals.
+- optional Search Console / Bing verification tags and the Cloudflare Web
+  Analytics beacon render only when the matching env var is set, so no
+  placeholder token can ship. Documented in DEPLOYMENT.md.
+- robots.txt now disallows /crest on both origins so crawlers stop treating
+  proxy query strings as pages.
+
+Documentation:
+- deleted 16 root-level research files that contained invented search volumes,
+  invented SERP positions and grey-hat plans (PBNs, mass programmatic pages),
+  and replaced them with SEO.md: what is measured today, what is missing, an
+  honest seven-day sprint, and the risks that cap it.
+- corrected DEPLOYMENT.md's claim that the CI build skips the data gate; and
+  fixed the smoke-test note to match the new multi-page check.

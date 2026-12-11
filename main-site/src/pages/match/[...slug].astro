@@ -4,7 +4,7 @@ import Header from "../../components/Header.astro";
 import Footer from "../../components/Footer.astro";
 import MatchCard from "../../components/MatchCard.astro";
 import DemoBanner from "../../components/DemoBanner.astro";
-import { getMatchById, getDayMatches, encodeMatchSlug } from "@shared/fixtures";
+import { getMatchById, getDayMatches, encodeMatchSlug, teamSlugOf } from "@shared/fixtures";
 import { readConfig } from "@shared/config";
 import { getChannelById, selectRenderableSources } from "@shared/channels";
 import { crestSrc } from "@shared/logos";
@@ -258,6 +258,12 @@ const breadcrumbs = {
           تُنقل المباراة عبر {channelNameAr ?? "قناة لم يُعلن عنها بعد"}.
           تُحدَّث حالة المباراة والنتيجة تلقائياً، ويمكنك متابعة بقية مباريات
           {match.competition.nameAr} من صفحة البطولة.
+        </p>
+        <p>
+          اقرأ أيضاً:{" "}
+          <a href={`/h2h/${teamSlugOf(match.home.name)}-vs-${teamSlugOf(match.away.name)}/`}>
+            صفحة مواجهة {match.home.nameAr} و{match.away.nameAr}
+          </a>
         </p>
       </section>
 

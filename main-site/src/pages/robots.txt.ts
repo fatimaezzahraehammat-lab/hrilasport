@@ -12,6 +12,9 @@ Allow: /
 # Search result pages are generated per query and add no crawl value.
 Disallow: /search/
 Disallow: /404/
+# Image-proxy endpoint: crawlers should index the crests' pages, not the proxy
+# URLs, which are unbounded query strings.
+Disallow: /crest
 
 # The viewing platform is a separate origin with its own sitemap. Match pages
 # link to it normally so authority flows between the two domains.
