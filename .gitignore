@@ -1,6 +1,9 @@
 # dependencies
 node_modules/
 
+# local commit-message scratch files (written with -F, deleted after use)
+.git-commit-msg.txt
+
 # build output
 dist/
 .astro/

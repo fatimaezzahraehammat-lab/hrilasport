@@ -1,5 +1,5 @@
-Record the measured page counts in the plan
+Stop tracking the commit-message scratch file
 
-SEO.md claimed ~65 indexable URLs; the sitemap now publishes 163 on the main
-origin and 37 on the watch origin, all verified 200. Also records the
-wrong-day rejection and the removal of internal error strings from pages.
+.git-commit-msg.txt was committed by accident and has shown as deleted in
+every working tree since. Remove it from the index and ignore it so
+`git add -A` can never sweep it up again.
