@@ -225,14 +225,23 @@ export async function getMatchesForDate(
         note: "لم ينشر المصدر جدول مباريات هذا اليوم بعد. يُحدَّث الجدول تلقائياً عند توفره.",
       };
     }
-    // Deliberately NOT falling back to demo data here. Showing invented
-    // fixtures because a scrape broke is the exact failure this project was
-    // asked to stop doing. An empty page with an honest error is correct.
+
+    // The raw reason belongs in the Worker log, not in the Arabic page: an
+    // English internal string ("retry backing off") on a visitor's screen is
+    // noise they cannot act on.
+    console.error("[fixtures]", dateKey, err);
+
+    // A day the source has not reached yet is not a failure the visitor caused
+    // or can fix; "not published yet" is both calmer and more accurate than a
+    // red error box.
+    const isFuture = dateKey > dayKeyFor(0, tz, now);
     return {
       matches: [],
-      origin: "error",
+      origin: isFuture ? "unavailable" : "error",
       dayKey: dateKey,
-      note: `تعذّر جلب جدول المباريات من المصدر (${(err as Error).message.slice(0, 160)}). لم تُعرض أي بيانات بديلة.`,
+      note: isFuture
+        ? "لم يتوفر جدول مباريات هذا اليوم بعد. يُحدَّث تلقائياً عند نشره."
+        : "تعذّر تحديث جدول المباريات الآن. لم تُعرض بيانات بديلة، وسيُعاد المحاولة تلقائياً بعد قليل.",
     };
   }
 }

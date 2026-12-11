@@ -1,18 +1,11 @@
-Stop publishing another day's fixtures under this day's date
+Keep internal errors out of the Arabic pages
 
-The source intermittently answers /matches-tomorrow/ (and sometimes
-/matches-yesterday/) with the today page. Every kickoff is stamped with the
-requested date, so the site published today's 22 fixtures as tomorrow's, with
-/match/ URLs that stop working a day later — 23 of 164 sitemap URLs answered
-404 at the time of writing.
+The day page for a date the source cannot serve was showing the raw library
+message ("source temporarily unavailable (retry backing off)") inside an Arabic
+red banner. A visitor cannot act on an English internal string.
 
-- a day whose fixtures mostly repeat today's is now rejected as a bad page
-  (3+ matches and >=50% overlap). A real schedule never repeats most of
-  another day's fixtures.
-- a rejected day reports "the source has not published this day yet" instead of
-  a generic error, and never overwrites the last correct table for that day.
-- date cache keys are versioned (date:v2:...) so the wrong tables already
-  written to the edge cache — with a 7-day last-known-good life — are never
-  read again.
-- the sitemap only lists day hubs the source can actually serve; days that are
-  `noindex` on the page are no longer submitted for crawling.
+- the failure reason now goes to the Worker log; the page carries a calm Arabic
+  message with no internals in it.
+- a future day with no data is reported as "not published yet" rather than as a
+  red error, and its empty state points the visitor at today's fixtures.
+- DEPLOYMENT.md documents the duplicate-day guard added in the previous commit.

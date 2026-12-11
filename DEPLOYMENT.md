@@ -221,6 +221,14 @@ These behaviours are enforced in code and covered by `npm run verify`
   a team playing itself, and negative/string scores are removed by
   `sanitizeMatches` before anything is cached or rendered. Corrupt cache
   entries are treated as misses.
+- **A day's page must contain that day's fixtures.** The source sometimes
+  answers `/matches-tomorrow/` with the *today* page. Every kickoff is then
+  stamped with tomorrow's date, so the site would publish today's fixtures as
+  tomorrow's, under URLs that stop working the next day. A day whose fixtures
+  repeat today's (3+ matches and at least half the table) is rejected; the
+  page then says the day has not been published yet, and the last correct
+  table for that day is kept. Date cache keys are versioned (`date:v2:…`) so a
+  wrong table written by an older build is never read again.
 - **Broken images degrade quietly.** If a crest host is down, the crest proxy
   serves a neutral placeholder (HTTP 200) on both sites — never a broken-image
   icon — and caches the failure briefly.
