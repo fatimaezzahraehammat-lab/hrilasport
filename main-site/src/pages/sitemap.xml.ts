@@ -37,19 +37,13 @@ export const GET: APIRoute = async () => {
   entries.push({ loc: `${site}/`, changefreq: "hourly", priority: "1.0", lastmod: dayStamp(today) });
 
   // Match days. The scraped source only publishes yesterday/today/tomorrow, so
-  // advertising a 14-day window would submit pages that can never have data.
-  const back = activeProviderName() === "koora" ? 1 : 10;
-  const forward = activeProviderName() === "koora" ? 1 : 3;
-  for (let d = -back; d <= forward; d++) {
-    const key = dayKeyFor(d as any);
-    const isToday = key === today;
-    entries.push({
-      loc: `${site}/matches/${key}/`,
-      changefreq: isToday ? "hourly" : d < 0 ? "never" : "daily",
-      priority: isToday ? "0.9" : "0.7",
-      lastmod: dayStamp(key),
-    });
-  }
+  // The scraped source only publishes yesterday/today/tomorrow, so advertising
+  // a 14-day window would submit pages that can never have data. An API
+  // provider does cover the wider window, so it gets it.
+  const windowOffsets: number[] =
+    activeProviderName() === "koora"
+      ? [-1, 0, 1]
+      : Array.from({ length: 14 }, (_, i) => i - 10);
 
   entries.push({ loc: `${site}/competitions/`, changefreq: "weekly", priority: "0.8" });
   const competitionStamp = new Map<string, string>();
@@ -63,7 +57,6 @@ export const GET: APIRoute = async () => {
   // not just today's: those pages exist, are unique and are linked from the
   // day hubs. Advertising only 8 of 27 fixtures left most of the site's real
   // content undiscoverable.
-  const windowOffsets = activeProviderName() === "koora" ? [-1, 0, 1] : [0, 1, 2, 3];
   const teamStamp = new Map<string, string>();
   const pairStamp = new Map<string, string>();
   const matchEntries: Entry[] = [];
@@ -73,6 +66,18 @@ export const GET: APIRoute = async () => {
       const key = dayKeyFor(offset as any);
       const stamp = dayStamp(key);
       const data = await getMatchesForDate(key);
+
+      // A day the source cannot serve, or whose fetch failed, is `noindex` on
+      // the page itself (see matches/[date].astro). Listing it here would
+      // contradict that and spend crawl budget on an empty page.
+      if (data.origin !== "unavailable" && data.origin !== "error") {
+        entries.push({
+          loc: `${site}/matches/${key}/`,
+          changefreq: offset === 0 ? "hourly" : offset < 0 ? "never" : "daily",
+          priority: offset === 0 ? "0.9" : "0.7",
+          lastmod: stamp,
+        });
+      }
 
       for (const t of collectTeams(data.matches)) {
         if (!teamStamp.has(t.slug)) teamStamp.set(t.slug, stamp);

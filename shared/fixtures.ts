@@ -92,6 +92,19 @@ export function sanitizeMatches(matches: Match[]): Match[] {
 }
 
 /**
+ * Thrown when a day's page contains another day's fixtures.
+ *
+ * Kept as its own type so the caller can report "not published yet" instead of
+ * a generic fetch failure.
+ */
+class DuplicatePageError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "DuplicatePageError";
+  }
+}
+
+/**
  * Matches for one calendar day (in the reference timezone).
  *
  * Caching is deliberately aggressive: the day is immutable once every match
@@ -125,7 +138,11 @@ export async function getMatchesForDate(
   const todayKey = dayKeyFor(0, tz, now);
   const isPast = dateKey < todayKey;
 
-  const cacheKey = `date:${provider}:${dateKey}`;
+  // Version prefix: bumped when the shape or validity rules of a cached value
+  // change. The duplicate-page bug above had already written wrong day tables
+  // into the edge cache (7-day last-known-good), so old entries must never be
+  // read again.
+  const cacheKey = `date:v2:${provider}:${dateKey}`;
   const ttl = isPast ? cfg.finishedTtl : dateKey === todayKey ? cfg.liveTtl : cfg.upcomingTtl;
 
   try {
@@ -157,6 +174,28 @@ export async function getMatchesForDate(
         if (raw.length > 0 && clean.length === 0) {
           throw new Error("provider returned fixtures, but none were valid");
         }
+
+        // ── duplicate-page guard ──────────────────────────────────────
+        // The source intermittently answers /matches-tomorrow/ (and
+        // /matches-yesterday/) with the *today* page. Every kickoff is then
+        // stamped with the requested date, so the site publishes today's
+        // fixtures as tomorrow's — with URLs that stop working the next day.
+        //
+        // A real schedule never repeats most of another day's fixtures, so a
+        // large overlap means the page itself is wrong. Throwing keeps the
+        // bad table out of the cache and lets last-known-good serve instead.
+        if (provider === "koora" && dateKey !== todayKey && clean.length > 0) {
+          const today = await getMatchesForDate(todayKey, tz, now);
+          const idOf = (m: Match) => `${teamSlugOf(m.home.name)}|${teamSlugOf(m.away.name)}`;
+          const todayIds = new Set(today.matches.map(idOf));
+          const dupes = clean.filter((m) => todayIds.has(idOf(m))).length;
+          if (dupes >= 3 && dupes >= clean.length * 0.5) {
+            throw new DuplicatePageError(
+              `koora: ${dateKey} repeats today's fixtures (${dupes}/${clean.length}); refusing this page`,
+            );
+          }
+        }
+
         return clean;
       },
     );
@@ -175,6 +214,17 @@ export async function getMatchesForDate(
 
     return { matches: value, origin: hit ? "cache" : "live", dayKey: dateKey };
   } catch (err) {
+    // A duplicated page is not an outage: the source simply has not published
+    // this day yet (its path still returns another day's list). Say that,
+    // rather than showing an error the visitor can do nothing about.
+    if (err instanceof DuplicatePageError) {
+      return {
+        matches: [],
+        origin: "unavailable",
+        dayKey: dateKey,
+        note: "لم ينشر المصدر جدول مباريات هذا اليوم بعد. يُحدَّث الجدول تلقائياً عند توفره.",
+      };
+    }
     // Deliberately NOT falling back to demo data here. Showing invented
     // fixtures because a scrape broke is the exact failure this project was
     // asked to stop doing. An empty page with an honest error is correct.

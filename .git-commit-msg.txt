@@ -1,14 +1,18 @@
-Stop digits-only team slugs from merging two teams into one URL
+Stop publishing another day's fixtures under this day's date
 
-The source publishes names like "إسبانيا تحت 17" and "السنغال تحت 17". The
-Latin transliteration of both is "17", so both teams got the URL /teams/17/ and
-their matchup became /h2h/17-vs-17/ — a sitemap entry that answers 404 because
-the matchup page cannot resolve two identical segments.
+The source intermittently answers /matches-tomorrow/ (and sometimes
+/matches-yesterday/) with the today page. Every kickoff is stamped with the
+requested date, so the site published today's 22 fixtures as tomorrow's, with
+/match/ URLs that stop working a day later — 23 of 164 sitemap URLs answered
+404 at the time of writing.
 
-- readableSlug now requires a real letter before accepting the Latin form, so
-  those names keep their Arabic slug (/teams/إسبانيا-تحت-17/).
-- new h2hPairOf() returns null when both teams reduce to the same segment, and
-  the sitemap and the match page use it instead of building the pair inline.
-  No link or sitemap entry can point at a matchup page that 404s.
-- verify-data gains checkSlugRules(): distinct names must not share a slug, and
-  a non-numeric name must not collapse to a bare number.
+- a day whose fixtures mostly repeat today's is now rejected as a bad page
+  (3+ matches and >=50% overlap). A real schedule never repeats most of
+  another day's fixtures.
+- a rejected day reports "the source has not published this day yet" instead of
+  a generic error, and never overwrites the last correct table for that day.
+- date cache keys are versioned (date:v2:...) so the wrong tables already
+  written to the edge cache — with a 7-day last-known-good life — are never
+  read again.
+- the sitemap only lists day hubs the source can actually serve; days that are
+  `noindex` on the page are no longer submitted for crawling.
