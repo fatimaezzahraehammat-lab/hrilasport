@@ -14,8 +14,8 @@ Measured on `hrilasport.pages.dev` / `hrilasport-watch.pages.dev`, 11 Dec 2026:
 
 | Thing | State |
 | --- | --- |
-| Indexable pages (main) | 163 URLs in the sitemap: day hubs, 35 competitions, ~96 teams, 71 match pages, 48 h2h pairs (varies daily) |
-| Indexable pages (watch) | 12 channel hubs + the matches with a playable source (37 URLs at last check) |
+| Indexable pages (main) | 165 URLs in the sitemap: day hubs, 35 competitions, ~96 teams, 71 match pages, 48 h2h pairs, `/results/`, `/how-to-watch/` (varies daily) |
+| Indexable pages (watch) | 13 channel hubs + the matches with a playable source (39 URLs at last check) |
 | Rendering | SSR on Cloudflare Workers, so fixtures are live, not baked at build |
 | Titles / descriptions | Unique per page, Arabic, date and team specific |
 | Canonical | Every page, absolute `pages.dev` URL |
@@ -71,6 +71,14 @@ whether it ranks, not the markup.
 - **Thin watch pages are `noindex`.** A third of watch pages have no player;
   submitting those as results was diluting quality signals. They are no longer
   indexed or listed in the watch sitemap.
+- **Arryadia is wired.** Its SNRT EasyBroadcast embed (owner-supplied,
+  verified 200 with no framing restrictions) joined the 11 beIN sources, so
+  12 channels are playable. ON Sport and Starzplay still have no verified
+  endpoint; their pages keep the honest unavailable state.
+- **Accumulating hubs.** `/results/` (yesterday + today, grouped by
+  competition) and `/how-to-watch/` give crawlers and visitors pages that do
+  not expire with a single fixture, and every competition/team/match page now
+  links onward to day hubs, other competitions, and recent opponents.
 - **Verification + analytics hooks.** `PUBLIC_GSC_VERIFICATION`,
   `PUBLIC_BING_VERIFICATION` and `PUBLIC_CF_ANALYTICS_TOKEN` render their tags
   only when set in the Pages environment — no placeholder can ship.
