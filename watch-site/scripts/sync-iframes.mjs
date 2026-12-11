@@ -7,7 +7,7 @@
  *   <channelIdOrSlug> <iframeEmbedUrl> [quality] [labelAr]
  *
  * Example:
- *   bein-hd-1 https://28.pinkshooters.com/bein-sports-hd-1 1080p بث مباشر
+ *   bein-hd-1 https://27.shootinggames1.com/albaplayer/bein-sports-hd-1/ 1080p بث مباشر
  *
  * `channelIdOrSlug` may be either a channel id ("bein-hd-1") or its public
  * slug ("bein-sports-hd-1"). The canonical channel id is stored in the
@@ -33,11 +33,6 @@ function loadChannelIndex() {
   const ts = readFileSync(resolve(root, "shared", "channels.ts"), "utf8");
   const entries = new Map();
 
-  const idRe = /id:\s*(?:"([^"]+)"|`([^`]+)`)/g;
-  const slugRe = /slug:\s*(?:"([^"]+)"|`([^`]+)`)/g;
-  const idVals = [...ts.matchAll(idRe)].map((m) => m[1] ?? m[2]);
-  const slugVals = [...ts.matchAll(slugRe)].map((m) => m[1] ?? m[2]);
-
   const concretize = (v) => {
     if (v.includes("${")) {
       const base = v.split("${")[0];
@@ -48,23 +43,34 @@ function loadChannelIndex() {
     return [v];
   };
 
-  for (const idv of idVals) {
-    for (const id of concretize(idv)) {
-      entries.set(id, id);
-      for (const sv of slugVals) {
-        const base = sv.split("${")[0];
-        const re = new RegExp("^" + base.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "[0-9]+$");
-        const all = [...sv.matchAll(new RegExp("^" + base.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "[0-9]+$", "g"))].map((mm) => mm[0]);
-        for (const slug of all) entries.set(slug, id);
-      }
-    }
+  // plainChannel("arryadia", …): the id is the first string literal of the
+  // call and its slug equals its id. These strings are not preceded by
+  // `id:`/`slug:` anywhere in the file (the helper assigns `slug: id`), so
+  // the property-based scans below would otherwise miss every plain channel.
+  for (const m of ts.matchAll(/plainChannel\(\s*"([^"]+)"/g)) {
+    entries.set(m[1], m[1]);
   }
-  // Channels whose id equals their slug (Arabic, ON Sport, Arryadia, Starzplay...).
-  for (const sv of slugVals) {
-    for (const slug of concretize(sv)) {
-      entries.set(slug, slug);
-    }
+
+  // Templated helpers (bein(), beinExtra()): `id: \`bein-hd-${number}\``
+  // pairs with `slug: \`bein-sports-hd-${number}\``. Pair the i-th id
+  // template carrying ${number} with the i-th slug template; the helpers
+  // declare id before slug, and other templates (embed:…) never use ${number}.
+  const numbered = (re) =>
+    [...ts.matchAll(re)].map((m) => m[1]).filter((v) => v.includes("${number}"));
+  const idTemplates = numbered(/id:\s*`([^`]+)`/g);
+  const slugTemplates = numbered(/slug:\s*`([^`]+)`/g);
+  slugTemplates.forEach((sv, i) => {
+    const ids = concretize(idTemplates[i] ?? "");
+    concretize(sv).forEach((slug, j) => {
+      if (ids[j]) entries.set(slug, ids[j]);
+    });
+  });
+
+  // Channel ids themselves, quoted or templated.
+  for (const m of ts.matchAll(/id:\s*(?:"([^"]+)"|`([^`]+)`)/g)) {
+    for (const id of concretize(m[1] ?? m[2])) entries.set(id, id);
   }
+
   return entries;
 }
 
@@ -79,7 +85,9 @@ for (const rawLine of text.split(/\r?\n/)) {
   const key = tokens[0];
   const embedUrl = tokens[1];
   const quality = tokens[2] ?? "";
-  const labelAr = tokens[3] ?? "";
+  // The label may contain spaces ("بث مباشر"); taking only the next token
+  // truncates it to the first word.
+  const labelAr = tokens.slice(3).join(" ");
   if (!embedUrl) {
     console.warn("[sync-iframes] skipping malformed line: " + line);
     continue;

@@ -255,12 +255,15 @@ real fix there is a second authorized source per channel (add rows to
   can log its own errors. The sandbox blocks pop-ups and top navigation, but it
   cannot stop same-frame overlay ads inside the third-party player. Only a
   different upstream fixes that.
-- **One channel family is wired.** beIN HD 1–9 and Xtra 1–2 point at the
-  `albaplayer` endpoint. ON Sport, Arryadia and Starzplay are in the registry
-  without a verified player URL, so their pages show the honest
-  "قناة غير متاحة حالياً" state. Probing `on-sport`, `on-sport-max`,
-  `arryadia` and `starzplay` on `27.shootinggames1.com` returns 404 — that host
-  carries beIN only, so those channels need a real endpoint from you.
+- **Two channel families are wired.** beIN HD 1–9 and Xtra 1–2 point at the
+  `albaplayer` endpoint on `27.shootinggames1.com`; Arryadia points at the
+  SNRT EasyBroadcast embed player (`snrt.player.easybroadcast.io`), supplied
+  by the owner and verified to answer 200 with no framing restrictions.
+  ON Sport (incl. Plus/Max) and Starzplay are in the registry without a
+  verified player URL, so their pages show the honest
+  "المشغّل غير متاح الآن" state. Probing `on-sport`, `on-sport-max` and
+  `starzplay` on `27.shootinggames1.com` returns 404 — that host carries
+  beIN only, so those channels need a real endpoint of their own.
 - **Some matches legitimately have no player.** Roughly a third of a day's
   fixtures come from the source with the channel published as "غير معروف"
   (unknown). Those pages render the fallback by design rather than guessing a
