@@ -1,5 +1,0 @@
-Stop tracking the commit-message scratch file
-
-.git-commit-msg.txt was committed by accident and has shown as deleted in
-every working tree since. Remove it from the index and ignore it so
-`git add -A` can never sweep it up again.
