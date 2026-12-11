@@ -237,7 +237,10 @@ function readableSlug(name: string): string {
     .replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, "");
 
   const latin = latinSlug(cleaned);
-  if (latin) return latin;
+  // Digits alone are not a name. "إسبانيا تحت 17" and "السنغال تحت 17" both
+  // reduce to "17", which gave two different teams the same URL and two
+  // different fixtures the same matchup page. Require a real letter.
+  if (latin && /[a-z]/.test(latin)) return latin;
 
   return cleaned
     .replace(/[^\p{L}\p{N}]+/gu, "-")
@@ -345,6 +348,20 @@ export function teamSlugOf(name: string): string {
 /** Legacy hashed URL (`/teams/t-xxxx/`) for a team name, used for redirects. */
 export function legacyTeamSlug(name: string): string {
   return `t-${stableHash(name.trim())}`;
+}
+
+/**
+ * Matchup page segment for a fixture, or `null` when it would be meaningless.
+ *
+ * A pair URL is `<home>-vs-<away>`. When both names reduce to the same segment
+ * the URL cannot identify two teams, and the matchup page 404s by design — so
+ * callers must not link it or submit it in a sitemap.
+ */
+export function h2hPairOf(m: Match): string | null {
+  const home = teamSlugOf(m.home.name);
+  const away = teamSlugOf(m.away.name);
+  if (!home || !away || home === away) return null;
+  return `${home}-vs-${away}`;
 }
 
 /** Distinct teams appearing in a set of matches, for the team index + links. */

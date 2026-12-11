@@ -1,6 +1,6 @@
 import type { APIRoute } from "astro";
 import { readConfig } from "@shared/config";
-import { getMatchesForDate, encodeMatchSlug, collectTeams, teamSlugOf, activeProviderName } from "@shared/fixtures";
+import { getMatchesForDate, encodeMatchSlug, collectTeams, teamSlugOf, h2hPairOf, activeProviderName } from "@shared/fixtures";
 import { indexableCompetitions } from "@shared/competitions";
 import { dayKeyFor } from "@shared/format";
 
@@ -92,7 +92,8 @@ export const GET: APIRoute = async () => {
           competitionStamp.set(m.competition.slug, stamp);
         }
 
-        const pair = `${teamSlugOf(m.home.name)}-vs-${teamSlugOf(m.away.name)}`;
+        const pair = h2hPairOf(m);
+        if (!pair) continue;
         if (!pairStamp.has(pair)) pairStamp.set(pair, stamp);
       }
     }

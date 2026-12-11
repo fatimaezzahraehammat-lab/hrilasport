@@ -1,13 +1,14 @@
-Answer questions on match pages, make lastmod truthful, fix watch origin
+Stop digits-only team slugs from merging two teams into one URL
 
-- match pages: FAQ section built from data the page actually has (kickoff,
-  venue, channel, result) with matching FAQPage markup. Questions whose answer
-  is unknown are omitted rather than filled with a guess.
-- sitemap: per-entry lastmod instead of stamping every URL with "now" on each
-  request. Match pages carry the fixture date, competition and team pages the
-  newest fixture in the window, static pages none.
-- watch-site/astro.config.mjs read PUBLIC_SITE_URL for `site`, i.e. the main
-  site's origin; every canonical and og:url on the watch site would have
-  pointed at the wrong domain the moment that variable was set. Now reads
-  PUBLIC_WATCH_URL.
-- SEO.md updated to describe these changes.
+The source publishes names like "إسبانيا تحت 17" and "السنغال تحت 17". The
+Latin transliteration of both is "17", so both teams got the URL /teams/17/ and
+their matchup became /h2h/17-vs-17/ — a sitemap entry that answers 404 because
+the matchup page cannot resolve two identical segments.
+
+- readableSlug now requires a real letter before accepting the Latin form, so
+  those names keep their Arabic slug (/teams/إسبانيا-تحت-17/).
+- new h2hPairOf() returns null when both teams reduce to the same segment, and
+  the sitemap and the match page use it instead of building the pair inline.
+  No link or sitemap entry can point at a matchup page that 404s.
+- verify-data gains checkSlugRules(): distinct names must not share a slug, and
+  a non-numeric name must not collapse to a bare number.

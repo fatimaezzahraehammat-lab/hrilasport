@@ -4,7 +4,7 @@ import Header from "../../components/Header.astro";
 import Footer from "../../components/Footer.astro";
 import MatchCard from "../../components/MatchCard.astro";
 import DemoBanner from "../../components/DemoBanner.astro";
-import { getMatchById, getDayMatches, encodeMatchSlug, teamSlugOf } from "@shared/fixtures";
+import { getMatchById, getDayMatches, encodeMatchSlug, teamSlugOf, h2hPairOf } from "@shared/fixtures";
 import { readConfig } from "@shared/config";
 import { getChannelById, selectRenderableSources } from "@shared/channels";
 import { crestSrc } from "@shared/logos";
@@ -46,6 +46,7 @@ const hasScore = match.score.home != null && match.score.away != null;
 
 const site = cfg.siteUrl.replace(/\/$/, "");
 const canonicalPath = `/match/${encodeMatchSlug(match)}/`;
+const h2hPair = h2hPairOf(match);
 const dateAr = formatDateLong(match.utcDate, tz);
 const timeAr = formatTime(match.utcDate, tz);
 
@@ -311,12 +312,14 @@ const faqSchema = {
           تُحدَّث حالة المباراة والنتيجة تلقائياً، ويمكنك متابعة بقية مباريات
           {match.competition.nameAr} من صفحة البطولة.
         </p>
-        <p>
-          اقرأ أيضاً:{" "}
-          <a href={`/h2h/${teamSlugOf(match.home.name)}-vs-${teamSlugOf(match.away.name)}/`}>
-            صفحة مواجهة {match.home.nameAr} و{match.away.nameAr}
-          </a>
-        </p>
+        {h2hPair && (
+          <p>
+            اقرأ أيضاً:{" "}
+            <a href={`/h2h/${h2hPair}/`}>
+              صفحة مواجهة {match.home.nameAr} و{match.away.nameAr}
+            </a>
+          </p>
+        )}
       </section>
 
       <section class="card prose" aria-labelledby="faq-h">

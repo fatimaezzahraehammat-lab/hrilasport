@@ -20,7 +20,7 @@
 import { COMPETITIONS, indexableCompetitions } from "../../shared/competitions";
 import { seedMatchesForDate } from "../../shared/providers/seed";
 import { parseKooraPage } from "../../shared/providers/koora";
-import { encodeMatchSlug, sanitizeMatches } from "../../shared/fixtures";
+import { encodeMatchSlug, sanitizeMatches, teamSlugOf } from "../../shared/fixtures";
 import { arabicTeamName } from "../../shared/teams";
 import {
   channelIdFromName,
@@ -626,11 +626,45 @@ function checkSanitize() {
 
 // ── Run ─────────────────────────────────────────────────────────────────────
 
+/**
+ * URL identity rules.
+ *
+ * These are the failures that produce a 200 sitemap entry pointing at a 404, or
+ * two different teams sharing one page. They come from the names themselves,
+ * not from the fixtures, so they are checked directly.
+ */
+function checkSlugRules() {
+  const names = [
+    "إسبانيا تحت 17",
+    "السنغال تحت 17",
+    "ريال مدريد",
+    "Real Madrid",
+    "17",
+  ];
+  const slugOf = new Map<string, string>();
+  for (const n of names) {
+    const s = teamSlugOf(n);
+    if (!s) {
+      error("slugs", `team name "${n}" produced an empty slug`);
+      continue;
+    }
+    if (/^\d+$/.test(s) && !/^\d+$/.test(n.trim())) {
+      error("slugs", `team name "${n}" collapsed to the bare number "${s}"`);
+    }
+    const clash = slugOf.get(s);
+    if (clash && clash !== n) {
+      error("slugs", `"${n}" and "${clash}" share the slug "${s}"`);
+    }
+    slugOf.set(s, n);
+  }
+}
+
 const now = new Date();
 checkCompetitions();
 for (const offset of [-1, 0, 1]) {
   checkDay(dayKeyFor(offset as -1 | 0 | 1), now);
 }
+checkSlugRules();
 checkLogos();
 checkKooraParser();
 checkDictionary();
