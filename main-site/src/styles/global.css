@@ -376,3 +376,32 @@ ol {
 .btn--block {
   width: 100%;
 }
+
+/* ── FAQ ────────────────────────────────────────────────────────────── */
+.faq__item + .faq__item {
+  border-block-start: 1px solid var(--line);
+}
+
+.faq__item details {
+  padding-block: 10px;
+}
+
+.faq__item summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--text-1);
+  list-style-position: inside;
+}
+
+.faq__item summary::marker {
+  color: var(--lime);
+}
+
+.faq__item details[open] summary {
+  color: var(--lime);
+}
+
+.faq__item p {
+  margin-block: 8px 4px;
+  color: var(--text-2);
+}

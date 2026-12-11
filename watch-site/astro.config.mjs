@@ -6,9 +6,12 @@ import { fileURLToPath } from "node:url";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const shared = path.resolve(here, "../shared");
 
-// https://astro.build/config
+// `site` decides every absolute URL this app emits: canonical, og:url, and
+// the sitemap. It must be the *watch* origin. It previously read
+// PUBLIC_SITE_URL, which is the main site's origin — correct only by accident
+// while that variable is unset.
 export default defineConfig({
-  site: process.env.PUBLIC_SITE_URL || "https://hrilasport-watch.pages.dev",
+  site: process.env.PUBLIC_WATCH_URL || "https://hrilasport-watch.pages.dev",
   output: "server",
   adapter: cloudflare({
     platformProxy: { enabled: true },

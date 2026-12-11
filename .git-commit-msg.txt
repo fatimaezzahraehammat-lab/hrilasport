@@ -1,14 +1,13 @@
-Fix the watch match page crash and make the smoke test report it properly
+Answer questions on match pages, make lastmod truthful, fix watch origin
 
-The previous commit shipped a temporal-dead-zone bug: watch/[match].astro read
-`channel` two lines before declaring it, so every watch match page answered 500
-even though both builds passed. The deploy steps ran before the smoke test, so
-production served those 500s for a few minutes.
-
-- move the `channel` declaration above its first use
-- decode/normalize route params in getMatchById, team and h2h pages, so a
-  percent-encoded Arabic URL resolves the same as the raw one
-- smoke test now checks the HTTP status of each sampled page and fails with the
-  code and URL on any 5xx, instead of the ambiguous "no page served a player"
-- smoke test prints the status codes it saw, so the next failure is diagnosable
-  from the log alone
+- match pages: FAQ section built from data the page actually has (kickoff,
+  venue, channel, result) with matching FAQPage markup. Questions whose answer
+  is unknown are omitted rather than filled with a guess.
+- sitemap: per-entry lastmod instead of stamping every URL with "now" on each
+  request. Match pages carry the fixture date, competition and team pages the
+  newest fixture in the window, static pages none.
+- watch-site/astro.config.mjs read PUBLIC_SITE_URL for `site`, i.e. the main
+  site's origin; every canonical and og:url on the watch site would have
+  pointed at the wrong domain the moment that variable was set. Now reads
+  PUBLIC_WATCH_URL.
+- SEO.md updated to describe these changes.

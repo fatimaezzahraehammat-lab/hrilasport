@@ -121,6 +121,58 @@ const breadcrumbs = {
     { "@type": "ListItem", position: 3, name: titleBase, item: site + canonicalPath },
   ],
 };
+
+/**
+ * FAQ built only from values the page actually has.
+ *
+ * A question is included when its answer is known: the channel question is
+ * skipped when no broadcaster was published, and the result question only
+ * appears once a score exists. Marking up an invented answer would be worse
+ * than having no FAQ at all, and Google penalises FAQ markup whose answer is
+ * not on the page.
+ */
+const faq: { q: string; a: string }[] = [
+  {
+    q: `متى مباراة ${titleBase}؟`,
+    a: `تنطلق المباراة يوم ${dateAr} في تمام الساعة ${timeAr} بتوقيت ${tzLabel(tz)}، ضمن ${match.competition.nameAr}.`,
+  },
+];
+if (channelNameAr) {
+  faq.push({
+    q: `على أي قناة تُنقل مباراة ${titleBase}؟`,
+    a: `تُنقل المباراة عبر ${channelNameAr}${channel ? ` (${channel.name})` : ""}.`,
+  });
+}
+if (finished && hasScore) {
+  faq.push({
+    q: `ما نتيجة مباراة ${titleBase}؟`,
+    a: `انتهت المباراة بنتيجة ${match.score.home} مقابل ${match.score.away}${match.halfTime ? `، بعد شوط أول انتهى ${match.halfTime.home}-${match.halfTime.away}` : ""}.`,
+  });
+} else {
+  faq.push({
+    q: `أين تُلعب مباراة ${titleBase}؟`,
+    a: match.venue
+      ? `تُلعب المباراة على ملعب ${match.venue}.`
+      : `لم يُعلن الملعب رسمياً حتى الآن.`,
+  });
+}
+if (playable) {
+  faq.push({
+    q: `كيف أشاهد مباراة ${titleBase} مباشرة؟`,
+    a: `صفحة المشاهدة في ${cfg.brandNameAr} تعرض المشغّل الرسمي للقناة الناقلة. اضغط زر «شاهد الآن» أعلى الصفحة، ويُحدَّث المشغّل تلقائياً عند انطلاق المباراة.`,
+  });
+}
+
+const faqSchema = {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  mainEntity: faq.map((f) => ({
+    "@type": "Question",
+    name: f.q,
+    acceptedAnswer: { "@type": "Answer", text: f.a },
+  })),
+};
+
 ---
 
 <Base
@@ -128,7 +180,7 @@ const breadcrumbs = {
   description={description}
   canonicalPath={canonicalPath}
   ogType="article"
-  schema={[schema, breadcrumbs]}
+  schema={[schema, breadcrumbs, faqSchema]}
 >
   <Header />
   <main class="main" id="main">
@@ -265,6 +317,18 @@ const breadcrumbs = {
             صفحة مواجهة {match.home.nameAr} و{match.away.nameAr}
           </a>
         </p>
+      </section>
+
+      <section class="card prose" aria-labelledby="faq-h">
+        <h2 id="faq-h">أسئلة شائعة عن المباراة</h2>
+        {faq.map((f) => (
+          <div class="faq__item">
+            <details>
+              <summary>{f.q}</summary>
+              <p>{f.a}</p>
+            </details>
+          </div>
+        ))}
       </section>
 
       {related.length > 0 && (

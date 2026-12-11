@@ -75,6 +75,16 @@ whether it ranks, not the markup.
   `PUBLIC_BING_VERIFICATION` and `PUBLIC_CF_ANALYTICS_TOKEN` render their tags
   only when set in the Pages environment — no placeholder can ship.
 - **Crawl waste removed.** `/crest?src=…` is disallowed for crawlers.
+- **Match pages answer questions.** Each match page now carries an FAQ built
+  only from values it actually has (kickoff, venue, channel, result), with
+  `FAQPage` markup that matches the visible text. No answer is invented: the
+  channel question disappears when no broadcaster was published, and the
+  result question only appears once a score exists.
+- **`lastmod` is honest.** The sitemap used to stamp every URL with the current
+  time on every request, which teaches Google to ignore the field. Each entry
+  now carries the date its content actually changed (the fixture date for a
+  match page, the newest fixture for a competition or team).
+
 
 ---
 

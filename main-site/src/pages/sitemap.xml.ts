@@ -7,21 +7,34 @@ import { dayKeyFor } from "@shared/format";
 /**
  * Dynamic sitemap.
  *
- * Scope is deliberately bounded: a 14-day window of match days plus stable
- * hubs. An unbounded daily archive would produce thousands of thin pages and
- * waste crawl budget — the exact failure mode that gets programmatic sites
+ * Scope is deliberately bounded: the window the source actually publishes plus
+ * stable hubs. An unbounded daily archive would produce thousands of thin pages
+ * and waste crawl budget — the exact failure mode that gets programmatic sites
  * deindexed.
+ *
+ * `lastmod` is per entry and reflects when that URL's content last changed:
+ * a fixture page carries the fixture's date, not the moment this sitemap was
+ * generated. Stamping every URL with "now" on every request is a common
+ * shortcut, and it teaches Google to ignore the field entirely.
  */
 export const GET: APIRoute = async () => {
   const cfg = readConfig();
   const site = cfg.siteUrl.replace(/\/$/, "");
   const today = dayKeyFor(0);
-  const lastmod = new Date().toISOString();
 
-  type Entry = { loc: string; changefreq: string; priority: string; lastmod?: string };
+  type Entry = {
+    loc: string;
+    changefreq: string;
+    priority: string;
+    /** Omitted for pages whose real change date is unknown. */
+    lastmod?: string;
+  };
   const entries: Entry[] = [];
 
-  entries.push({ loc: `${site}/`, changefreq: "hourly", priority: "1.0" });
+  /** ISO instant for midnight UTC of a `YYYY-MM-DD` day key. */
+  const dayStamp = (key: string) => `${key}T00:00:00.000Z`;
+
+  entries.push({ loc: `${site}/`, changefreq: "hourly", priority: "1.0", lastmod: dayStamp(today) });
 
   // Match days. The scraped source only publishes yesterday/today/tomorrow, so
   // advertising a 14-day window would submit pages that can never have data.
@@ -34,12 +47,14 @@ export const GET: APIRoute = async () => {
       loc: `${site}/matches/${key}/`,
       changefreq: isToday ? "hourly" : d < 0 ? "never" : "daily",
       priority: isToday ? "0.9" : "0.7",
+      lastmod: dayStamp(key),
     });
   }
 
   entries.push({ loc: `${site}/competitions/`, changefreq: "weekly", priority: "0.8" });
+  const competitionStamp = new Map<string, string>();
   for (const c of indexableCompetitions()) {
-    entries.push({ loc: `${site}/competitions/${c.slug}/`, changefreq: "daily", priority: "0.7" });
+    competitionStamp.set(c.slug, "");
   }
 
   entries.push({ loc: `${site}/teams/`, changefreq: "daily", priority: "0.6" });
@@ -49,40 +64,73 @@ export const GET: APIRoute = async () => {
   // day hubs. Advertising only 8 of 27 fixtures left most of the site's real
   // content undiscoverable.
   const windowOffsets = activeProviderName() === "koora" ? [-1, 0, 1] : [0, 1, 2, 3];
-  const teamSeen = new Set<string>();
-  const pairSeen = new Set<string>();
+  const teamStamp = new Map<string, string>();
+  const pairStamp = new Map<string, string>();
+  const matchEntries: Entry[] = [];
+
   try {
     for (const offset of windowOffsets) {
-      const data = await getMatchesForDate(dayKeyFor(offset as any));
+      const key = dayKeyFor(offset as any);
+      const stamp = dayStamp(key);
+      const data = await getMatchesForDate(key);
+
       for (const t of collectTeams(data.matches)) {
-        if (teamSeen.has(t.slug)) continue;
-        teamSeen.add(t.slug);
-        entries.push({
-          loc: `${site}/teams/${encodeURIComponent(t.slug)}/`,
-          changefreq: "daily",
-          priority: "0.6",
-        });
+        if (!teamStamp.has(t.slug)) teamStamp.set(t.slug, stamp);
       }
+
       for (const m of data.matches) {
-        entries.push({
+        matchEntries.push({
           loc: `${site}/match/${encodeURIComponent(encodeMatchSlug(m))}/`,
           changefreq: offset === 0 ? "hourly" : "daily",
           priority: offset === 0 ? "0.9" : "0.7",
+          lastmod: stamp,
         });
+
+        // A competition page changes whenever any of its fixtures does, so the
+        // newest fixture in the window is its change date.
+        if ((competitionStamp.get(m.competition.slug) ?? "") < stamp) {
+          competitionStamp.set(m.competition.slug, stamp);
+        }
+
         const pair = `${teamSlugOf(m.home.name)}-vs-${teamSlugOf(m.away.name)}`;
-        if (pairSeen.has(pair)) continue;
-        pairSeen.add(pair);
-        entries.push({
-          loc: `${site}/h2h/${encodeURIComponent(pair)}/`,
-          changefreq: "daily",
-          priority: "0.7",
-        });
+        if (!pairStamp.has(pair)) pairStamp.set(pair, stamp);
       }
     }
   } catch {
     // A data outage must not break the sitemap.
   }
 
+  for (const [slug, stamp] of competitionStamp) {
+    entries.push({
+      loc: `${site}/competitions/${slug}/`,
+      changefreq: "daily",
+      priority: "0.7",
+      lastmod: stamp || undefined,
+    });
+  }
+
+  for (const [slug, stamp] of teamStamp) {
+    entries.push({
+      loc: `${site}/teams/${encodeURIComponent(slug)}/`,
+      changefreq: "daily",
+      priority: "0.6",
+      lastmod: stamp,
+    });
+  }
+
+  entries.push(...matchEntries);
+
+  for (const [pair, stamp] of pairStamp) {
+    entries.push({
+      loc: `${site}/h2h/${encodeURIComponent(pair)}/`,
+      changefreq: "daily",
+      priority: "0.7",
+      lastmod: stamp,
+    });
+  }
+
+  // Static pages carry no `lastmod`: their real edit date is not known at
+  // request time, and a wrong value is worse than an absent one.
   entries.push({ loc: `${site}/about/`, changefreq: "monthly", priority: "0.4" });
   entries.push({ loc: `${site}/how-we-source-data/`, changefreq: "monthly", priority: "0.4" });
   entries.push({ loc: `${site}/privacy/`, changefreq: "yearly", priority: "0.2" });
@@ -93,8 +141,7 @@ export const GET: APIRoute = async () => {
 ${entries
   .map(
     (e) => `  <url>
-    <loc>${e.loc}</loc>
-    <lastmod>${e.lastmod ?? lastmod}</lastmod>
+    <loc>${e.loc}</loc>${e.lastmod ? `\n    <lastmod>${e.lastmod}</lastmod>` : ""}
     <changefreq>${e.changefreq}</changefreq>
     <priority>${e.priority}</priority>
   </url>`,
