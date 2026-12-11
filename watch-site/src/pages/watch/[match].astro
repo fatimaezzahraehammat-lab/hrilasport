@@ -24,6 +24,9 @@ if (!match) {
   Astro.response.status = 404;
 }
 
+const channel = match?.channelId ? getChannelById(match.channelId) : undefined;
+const channelNameAr = channel?.nameAr ?? match?.channelLabel ?? null;
+
 /**
  * A match page with no playable source has nothing to offer a searcher: it is
  * the same fixture data as the main site, minus the thing the page exists for.
@@ -34,8 +37,6 @@ if (!match) {
  */
 const playable = channel ? selectRenderableSources(channel).length > 0 : false;
 const noindex = !match || !playable;
-const channel = match?.channelId ? getChannelById(match.channelId) : undefined;
-const channelNameAr = channel?.nameAr ?? match?.channelLabel ?? null;
 
 // Other fixtures today in the same competition: real internal links, and a
 // reason for a crawler to index this page as part of a set.

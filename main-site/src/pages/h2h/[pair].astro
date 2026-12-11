@@ -4,7 +4,12 @@ import Header from "../../components/Header.astro";
 import Footer from "../../components/Footer.astro";
 import MatchCard from "../../components/MatchCard.astro";
 import DemoBanner from "../../components/DemoBanner.astro";
-import { getMatchesForDate, encodeMatchSlug, teamSlugOf } from "@shared/fixtures";
+import {
+  getMatchesForDate,
+  encodeMatchSlug,
+  teamSlugOf,
+  normalizeSlugParam,
+} from "@shared/fixtures";
 import { readConfig } from "@shared/config";
 import { getChannelById } from "@shared/channels";
 import { crestSrc } from "@shared/logos";
@@ -33,7 +38,7 @@ import type { Match, Team } from "@shared/types";
 
 const cfg = readConfig();
 const tz = resolveTz(Astro.url);
-const pair = Astro.params.pair ?? "";
+const pair = normalizeSlugParam(Astro.params.pair ?? "");
 
 const parts = pair.split("-vs-");
 if (parts.length !== 2 || !parts[0] || !parts[1]) return Astro.redirect("/404/", 302);

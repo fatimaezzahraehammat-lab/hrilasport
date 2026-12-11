@@ -109,17 +109,34 @@ jobs:
           set -e
           BASE=https://hrilasport-watch.pages.dev
           found=""
+          bad=""
+          seen=""
           for round in 1 2 3; do
             links=$(curl -fsS "$BASE/" | grep -o 'href="/watch/[^"]*"' | cut -d'"' -f2 | sort -u | head -20 || true)
+            if [ -z "$links" ]; then sleep 15; continue; fi
             for page in $links; do
-              html=$(curl -fsS "$BASE$page" || true)
-              if echo "$html" | grep -q '<iframe' && echo "$html" | grep -q 'sandbox="allow-scripts allow-same-origin allow-presentation"'; then
+              code=$(curl -s -o /tmp/watch.html -w '%{http_code}' "$BASE$page" || echo 000)
+              seen="$seen $code"
+              # Any 5xx on a match page is a crash, not a missing player. Fail
+              # loudly with the status and the URL instead of the vaguer
+              # "no page served a player" message.
+              case "$code" in
+                5*) bad="$code $page"; break 2 ;;
+              esac
+              if [ "$code" = "200" ] \
+                && grep -q '<iframe' /tmp/watch.html \
+                && grep -q 'sandbox="allow-scripts allow-same-origin allow-presentation"' /tmp/watch.html; then
                 found="$page"
                 break 2
               fi
             done
             sleep 15
           done
+          echo "statuses:$seen"
+          if [ -n "$bad" ]; then
+            echo "::error title=Smoke test::Match page returned $bad"
+            exit 1
+          fi
           if [ -z "$found" ]; then
             echo "::error title=Smoke test::No watch page served a sandboxed player iframe."
             exit 1

@@ -9,6 +9,7 @@ import {
   encodeMatchSlug,
   teamSlugOf,
   legacyTeamSlug,
+  normalizeSlugParam,
 } from "@shared/fixtures";
 import { crestSrc } from "@shared/logos";
 import { readConfig } from "@shared/config";
@@ -18,7 +19,7 @@ import type { Match } from "@shared/types";
 
 const cfg = readConfig();
 const tz = resolveTz(Astro.url);
-const slug = Astro.params.slug ?? "";
+const slug = normalizeSlugParam(Astro.params.slug ?? "");
 
 const offsets = [-3, -2, -1, 0, 1, 2, 3];
 const keys = offsets.map((o) => dayKeyFor(o as any, tz));

@@ -260,6 +260,25 @@ export function encodeMatchSlug(m: Match): string {
 }
 
 /**
+ * Normalise a URL path segment taken from `Astro.params`.
+ *
+ * Arabic URLs are percent-encoded in transit, and Astro does not always hand
+ * the route param back decoded — the same page would then be found through a
+ * raw href but 404 through an encoded one (or vice versa). Unicode
+ * composition also varies between clients, so everything is NFC-normalised
+ * before comparison.
+ */
+export function normalizeSlugParam(raw: string): string {
+  let value = raw ?? "";
+  try {
+    if (/%[0-9a-f]{2}/i.test(value)) value = decodeURIComponent(value);
+  } catch {
+    // Malformed escape: keep the original so it simply fails to match.
+  }
+  return value.normalize("NFC");
+}
+
+/**
  * Look up one match by id or slug.
  *
  * Searches a 7-day window because match pages are linked from historical
@@ -271,9 +290,12 @@ export async function getMatchById(
   tz: string = DEFAULT_TZ,
   now: Date = new Date(),
 ): Promise<Match | null> {
+  const key = normalizeSlugParam(idOrSlug);
   for (const offset of [0, -1, 1, -2, -3, 2, 3] as DayOffset[]) {
     const { matches } = await getDayMatches(offset, tz, now);
-    const hit = matches.find((m) => m.id === idOrSlug || encodeMatchSlug(m) === idOrSlug);
+    const hit = matches.find(
+      (m) => m.id === key || encodeMatchSlug(m) === key || encodeMatchSlug(m).normalize("NFC") === key,
+    );
     if (hit) return hit;
   }
   return null;
