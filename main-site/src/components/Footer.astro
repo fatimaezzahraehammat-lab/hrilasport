@@ -9,13 +9,26 @@ const cols = [
     links: [
       { href: "/", label: "مباريات اليوم" },
       { href: "/matches/today/", label: "جدول اليوم" },
-      { href: "/competitions/", label: "البطولات" },
+      { href: "/matches/tomorrow/", label: "مباريات الغد" },
+      { href: "/matches/yesterday/", label: "نتائج الأمس" },
+      { href: "/results/", label: "نتائج المباريات" },
       { href: "/teams/", label: "الفرق" },
+    ],
+  },
+  {
+    title: "أهم البطولات",
+    links: [
+      { href: "/competitions/champions-league/", label: "دوري أبطال أوروبا" },
+      { href: "/competitions/premier-league/", label: "الدوري الإنجليزي" },
+      { href: "/competitions/la-liga/", label: "الدوري الإسباني" },
+      { href: "/competitions/serie-a/", label: "الدوري الإيطالي" },
+      { href: "/competitions/", label: "كل البطولات" },
     ],
   },
   {
     title: "الموقع",
     links: [
+      { href: "/how-to-watch/", label: "كيف تشاهد المباريات" },
       { href: "/about/", label: "عن الموقع" },
       { href: "/how-we-source-data/", label: "مصادر البيانات" },
       { href: "/privacy/", label: "سياسة الخصوصية" },
@@ -72,8 +85,8 @@ const cols = [
 
   .ftr__grid {
     display: grid;
-    grid-template-columns: 1.6fr 1fr 1fr;
-    gap: 28px;
+    grid-template-columns: 1.4fr 1fr 1fr 1fr;
+    gap: 26px;
   }
 
   .ftr__name {

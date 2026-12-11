@@ -17,6 +17,7 @@ import {
   tzLabel,
   TIMEZONES,
   DEFAULT_TZ,
+  dayKeyFor,
 } from "@shared/format";
 import { resolveTz } from "../../lib/page";
 
@@ -116,10 +117,23 @@ const breadcrumbs = {
     {
       "@type": "ListItem",
       position: 2,
+      name:
+        day.dayKey === dayKeyFor(0, tz)
+          ? "مباريات اليوم"
+          : day.dayKey === dayKeyFor(1, tz)
+            ? "مباريات الغد"
+            : day.dayKey === dayKeyFor(-1, tz)
+              ? "نتائج الأمس"
+              : formatDateLong(match.utcDate, tz),
+      item: `${site}/matches/${day.dayKey}/`,
+    },
+    {
+      "@type": "ListItem",
+      position: 3,
       name: match.competition.nameAr,
       item: `${site}/competitions/${match.competition.slug}/`,
     },
-    { "@type": "ListItem", position: 3, name: titleBase, item: site + canonicalPath },
+    { "@type": "ListItem", position: 4, name: titleBase, item: site + canonicalPath },
   ],
 };
 
@@ -189,6 +203,16 @@ const faqSchema = {
       <nav class="crumbs" aria-label="مسار التنقل">
         <a href="/">الرئيسية</a>
         <span aria-hidden="true">/</span>
+        <a href={`/matches/${day.dayKey}/`}>
+          {day.dayKey === dayKeyFor(0, tz)
+            ? "مباريات اليوم"
+            : day.dayKey === dayKeyFor(1, tz)
+              ? "مباريات الغد"
+              : day.dayKey === dayKeyFor(-1, tz)
+                ? "نتائج الأمس"
+                : formatDateLong(match.utcDate, tz)}
+        </a>
+        <span aria-hidden="true">/</span>
         <a href={`/competitions/${match.competition.slug}/`}>{match.competition.nameAr}</a>
       </nav>
 
@@ -206,7 +230,7 @@ const faqSchema = {
             <span class="sb__crest">
               {match.home.crest ? <img src={crestSrc(match.home.crest)} alt={`${match.home.nameAr} — شعار الفريق`} width="56" height="56" /> : <span>{match.home.nameAr.slice(0,1)}</span>}
             </span>
-            <span class="sb__name">{match.home.nameAr}</span>
+            <a class="sb__name" href={`/teams/${teamSlugOf(match.home.name)}/`}>{match.home.nameAr}</a>
           </div>
 
           <div class="sb__mid">
@@ -232,7 +256,7 @@ const faqSchema = {
             <span class="sb__crest">
               {match.away.crest ? <img src={crestSrc(match.away.crest)} alt={`${match.away.nameAr} — شعار الفريق`} width="56" height="56" /> : <span>{match.away.nameAr.slice(0,1)}</span>}
             </span>
-            <span class="sb__name">{match.away.nameAr}</span>
+            <a class="sb__name" href={`/teams/${teamSlugOf(match.away.name)}/`}>{match.away.nameAr}</a>
           </div>
         </div>
 
@@ -438,6 +462,14 @@ const faqSchema = {
     font-size: 14px;
     font-weight: 600;
     line-height: 1.3;
+    color: var(--text-1);
+    text-decoration: none;
+  }
+
+  a.sb__name:hover {
+    color: var(--lime);
+    text-decoration: underline;
+    text-underline-offset: 3px;
   }
 
   .sb__mid {

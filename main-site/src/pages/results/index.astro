@@ -1,0 +1,437 @@
+---
+import Base from "../../layouts/Base.astro";
+import Header from "../../components/Header.astro";
+import Footer from "../../components/Footer.astro";
+import DemoBanner from "../../components/DemoBanner.astro";
+import { getMatchesForDate, encodeMatchSlug } from "@shared/fixtures";
+import { readConfig } from "@shared/config";
+import { dayKeyFor, formatDateLong, formatTime, tzLabel } from "@shared/format";
+import { resolveTz, tzQuery } from "../../lib/page";
+import type { Match } from "@shared/types";
+
+const cfg = readConfig();
+const tz = resolveTz(Astro.url);
+
+/**
+ * Results only exist inside the source's published window (yesterday, today,
+ * tomorrow). Asking for older days would produce pages that claim "no results"
+ * for a date the source simply does not serve, so the page is explicit about
+ * what window it covers instead of pretending to be an archive.
+ */
+const keys = [dayKeyFor(-1, tz), dayKeyFor(0, tz)];
+const days = await Promise.all(keys.map((k) => getMatchesForDate(k, tz)));
+
+const yesterdayKey = keys[0];
+const todayKey = keys[1];
+
+const isFinished = (m: Match) => m.status === "FINISHED" && m.score.home != null && m.score.away != null;
+
+const finishOf = (idx: number): Match[] =>
+  days[idx].matches
+    .filter(isFinished)
+    .sort((a, b) => b.utcDate.localeCompare(a.utcDate));
+
+const yesterdayResults = finishOf(0);
+const todayResults = finishOf(1);
+
+/** A match in progress is a result too, just not final. */
+const todayLive = days[1].matches.filter((m) => m.status === "LIVE" || m.status === "PAUSED");
+const todayUpcoming = days[1].matches.filter(
+  (m) => m.status === "SCHEDULED" || m.status === "TIMED",
+);
+
+const site = cfg.siteUrl.replace(/\/$/, "");
+const canonicalPath = "/results/";
+
+const origin =
+  days.some((d) => d.origin === "error")
+    ? "error"
+    : days.some((d) => d.origin === "stale")
+      ? "stale"
+      : days.some((d) => d.origin === "live")
+        ? "live"
+        : "cache";
+
+const title = `نتائج مباريات الأمس واليوم — كل النتائج النهائية بالعربية | ${cfg.brandNameAr}`;
+const description = `نتائج مباريات كرة القدم النهائية بعد صافرة النهاية، مرتّبة حسب البطولة، مع المواعيد والقنوات بتوقيت ${tzLabel(tz)}. تُحدَّث النتائج تلقائياً من المصدر.`;
+
+const group = (list: Match[]) => {
+  const map = new Map<string, { nameAr: string; slug: string; items: Match[] }>();
+  for (const m of list) {
+    const g = map.get(m.competition.slug) ?? {
+      nameAr: m.competition.nameAr,
+      slug: m.competition.slug,
+      items: [],
+    };
+    g.items.push(m);
+    map.set(m.competition.slug, g);
+  }
+  return [...map.values()];
+};
+
+const yGroups = group(yesterdayResults);
+const tGroups = group(todayResults);
+const liveGroups = group(todayLive);
+
+const scoreLine = (m: Match) => `${m.score.home} - ${m.score.away}`;
+
+const faq: { q: string; a: string }[] = [
+  {
+    q: "متى تُحدَّث النتائج؟",
+    a: `تُحدَّث النتيجة تلقائياً من المصدر أثناء المباراة وبعد صافرة النهاية. الصفحة تعرض المواعيد بتوقيت ${tzLabel(tz)} ويمكن تغييره من أعلى الصفحة.`,
+  },
+];
+if (yesterdayResults.length > 0) {
+  faq.push({
+    q: "كم مباراة انتهت أمس؟",
+    a: `انتهت أمس ${yesterdayResults.length} مباراة موزّعة على ${yGroups.length} بطولة، وجميع نتائجها معروضة في الجدول أعلاه.`,
+  });
+}
+faq.push({
+  q: "لماذا لا تظهر نتائج أقدم من يومين؟",
+  a: "مصدر البيانات الذي نعتمد عليه ينشر جدول الأمس واليوم والغد فقط. لا نعرض نتائج قديمة لأننا لا نملكها، ولا نخترعها.",
+});
+
+const faqSchema = {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  mainEntity: faq.map((f) => ({
+    "@type": "Question",
+    name: f.q,
+    acceptedAnswer: { "@type": "Answer", text: f.a },
+  })),
+};
+
+const breadcrumbs = {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  itemListElement: [
+    { "@type": "ListItem", position: 1, name: "الرئيسية", item: site + "/" },
+    { "@type": "ListItem", position: 2, name: "النتائج", item: site + canonicalPath },
+  ],
+};
+---
+
+<Base
+  title={title}
+  description={description}
+  canonicalPath={canonicalPath}
+  schema={[breadcrumbs, faqSchema]}
+>
+  <Header />
+  <main class="main" id="main">
+    <div class="wrap stack">
+      <nav class="crumbs" aria-label="مسار التنقل">
+        <a href="/">الرئيسية</a>
+        <span aria-hidden="true">/</span>
+        <span aria-current="page">النتائج</span>
+      </nav>
+
+      <div class="head">
+        <div>
+          <h1>نتائج المباريات</h1>
+          <p class="head__sub">
+            {formatDateLong(yesterdayKey + "T12:00:00Z", tz)} و
+            {formatDateLong(todayKey + "T12:00:00Z", tz)} · بتوقيت {tzLabel(tz)}
+          </p>
+        </div>
+        <a class="btn btn--ghost" href={`/matches/${todayKey}/${tzQuery(tz)}`}>
+          جدول اليوم
+        </a>
+      </div>
+
+      <DemoBanner origin={origin} note={days.find((d) => d.note)?.note} />
+
+      {todayLive.length > 0 && (
+        <section aria-labelledby="live-h">
+          <div class="section-head">
+            <h2 id="live-h">جارية الآن</h2>
+          </div>
+          {liveGroups.map((g) => (
+            <div class="res__block">
+              <p class="res__comp">
+                <a href={`/competitions/${g.slug}/`}>{g.nameAr}</a>
+              </p>
+              <ul class="res__list">
+                {g.items.map((m) => (
+                  <li class="res__row">
+                    <a class="res__match" href={`/match/${encodeURIComponent(encodeMatchSlug(m))}/`}>
+                      <span class="res__home">{m.home.nameAr}</span>
+                      <span class="res__score num" dir="ltr">{scoreLine(m)}</span>
+                      <span class="res__away">{m.away.nameAr}</span>
+                    </a>
+                    <span class="res__meta">
+                      <span class="dot dot--pulse" aria-hidden="true"></span>
+                      {m.minute != null ? `${m.minute}′` : "مباشر"}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </section>
+      )}
+
+      <section aria-labelledby="done-h">
+        <div class="section-head">
+          <h2 id="done-h">النتائج النهائية</h2>
+        </div>
+
+        {yesterdayResults.length === 0 && todayResults.length === 0 ? (
+          <div class="empty">
+            <p>
+              {days.some((d) => d.origin === "unavailable" || d.origin === "error")
+                ? "لم تتوفر نتائج الآن من المصدر، وسيُعاد التحديث تلقائياً."
+                : "لم تُسجَّل نتائج نهائية في الأمس ولا اليوم حتى هذه اللحظة."}
+            </p>
+            <p class="small muted">
+              يمكنك متابعة <a href={`/matches/${todayKey}/`}>جدول مباريات اليوم</a> لمعرفة
+              المباريات القادمة ومواعيدها.
+            </p>
+          </div>
+        ) : (
+          <>
+            {todayResults.length > 0 && (
+              <div class="res__day">
+                <h3 class="res__dayhead">
+                  اليوم · {formatDateLong(todayKey + "T12:00:00Z", tz)}
+                </h3>
+                {tGroups.map((g) => (
+                  <div class="res__block">
+                    <p class="res__comp">
+                      <a href={`/competitions/${g.slug}/`}>{g.nameAr}</a>
+                    </p>
+                    <ul class="res__list">
+                      {g.items.map((m) => (
+                        <li class="res__row">
+                          <a class="res__match" href={`/match/${encodeURIComponent(encodeMatchSlug(m))}/`}>
+                            <span class="res__home">{m.home.nameAr}</span>
+                            <span class="res__score num" dir="ltr">{scoreLine(m)}</span>
+                            <span class="res__away">{m.away.nameAr}</span>
+                          </a>
+                          <span class="res__meta">انتهت</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {yesterdayResults.length > 0 && (
+              <div class="res__day">
+                <h3 class="res__dayhead">
+                  أمس · {formatDateLong(yesterdayKey + "T12:00:00Z", tz)}
+                </h3>
+                {yGroups.map((g) => (
+                  <div class="res__block">
+                    <p class="res__comp">
+                      <a href={`/competitions/${g.slug}/`}>{g.nameAr}</a>
+                    </p>
+                    <ul class="res__list">
+                      {g.items.map((m) => (
+                        <li class="res__row">
+                          <a class="res__match" href={`/match/${encodeURIComponent(encodeMatchSlug(m))}/`}>
+                            <span class="res__home">{m.home.nameAr}</span>
+                            <span class="res__score num" dir="ltr">{scoreLine(m)}</span>
+                            <span class="res__away">{m.away.nameAr}</span>
+                          </a>
+                          <span class="res__meta">انتهت</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+            )}
+          </>
+        )}
+      </section>
+
+      {todayUpcoming.length > 0 && (
+        <section aria-labelledby="next-h">
+          <div class="section-head">
+            <h2 id="next-h">لم تبدأ بعد</h2>
+            <a class="small muted" href={`/matches/${todayKey}/${tzQuery(tz)}`}>
+              الجدول الكامل
+            </a>
+          </div>
+          <ul class="res__list res__list--card">
+            {todayUpcoming.slice(0, 8).map((m) => (
+              <li class="res__row">
+                <a class="res__match" href={`/match/${encodeURIComponent(encodeMatchSlug(m))}/`}>
+                  <span class="res__home">{m.home.nameAr}</span>
+                  <span class="res__time num">{formatTime(m.utcDate, tz)}</span>
+                  <span class="res__away">{m.away.nameAr}</span>
+                </a>
+                <span class="res__meta">
+                  <a href={`/competitions/${m.competition.slug}/`}>{m.competition.nameAr}</a>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <section class="card prose" aria-labelledby="faq-h">
+        <h2 id="faq-h">أسئلة شائعة عن النتائج</h2>
+        {faq.map((f) => (
+          <div class="faq__item">
+            <details>
+              <summary>{f.q}</summary>
+              <p>{f.a}</p>
+            </details>
+          </div>
+        ))}
+      </section>
+
+      <p class="small muted">
+        تصفّح أيضاً: <a href={`/matches/${yesterdayKey}/${tzQuery(tz)}`}>جدول الأمس</a> ·
+        <a href={`/matches/${todayKey}/${tzQuery(tz)}`}>مباريات اليوم</a> ·
+        <a href={`/matches/${dayKeyFor(1, tz)}/${tzQuery(tz)}`}>مباريات الغد</a> ·
+        <a href="/competitions/">البطولات</a>
+      </p>
+    </div>
+  </main>
+  <Footer />
+</Base>
+
+<style>
+  .crumbs {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 12.5px;
+    color: var(--text-3);
+  }
+  .crumbs a:hover {
+    color: var(--lime);
+  }
+
+  .res__day {
+    margin-bottom: 22px;
+  }
+
+  .res__dayhead {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text-1);
+    margin: 0 0 10px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .res__block {
+    margin-bottom: 16px;
+  }
+
+  .res__block:last-child {
+    margin-bottom: 0;
+  }
+
+  .res__comp {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--lime);
+    margin: 0 0 6px;
+    letter-spacing: 0.2px;
+  }
+
+  .res__comp a:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .res__list {
+    display: grid;
+    gap: 2px;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .res__row {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    border-radius: var(--r-sm);
+    background: var(--ink-800);
+  }
+
+  .res__row:hover {
+    background: var(--ink-750, var(--ink-800));
+  }
+
+  .res__match {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 10px;
+    font-size: 13.5px;
+    color: var(--text-1);
+    text-decoration: none;
+    min-width: 0;
+  }
+
+  .res__home {
+    text-align: start;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .res__away {
+    text-align: end;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--text-2);
+  }
+
+  .res__score {
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    background: var(--ink-700);
+    border-radius: 6px;
+    padding: 2px 8px;
+    font-size: 13px;
+    color: var(--text-1);
+    white-space: nowrap;
+  }
+
+  .res__time {
+    font-weight: 700;
+    font-size: 12.5px;
+    color: var(--lime);
+    white-space: nowrap;
+  }
+
+  .res__meta {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11.5px;
+    color: var(--text-3);
+    white-space: nowrap;
+  }
+
+  .res__meta a:hover {
+    color: var(--lime);
+  }
+
+  @media (max-width: 560px) {
+    .res__row {
+      grid-template-columns: 1fr;
+      gap: 4px;
+    }
+    .res__meta {
+      padding-inline-start: 2px;
+    }
+    .res__match {
+      font-size: 12.5px;
+      gap: 6px;
+    }
+  }
+</style>

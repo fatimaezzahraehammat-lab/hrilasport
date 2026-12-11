@@ -13,7 +13,8 @@ import {
 } from "@shared/fixtures";
 import { crestSrc } from "@shared/logos";
 import { readConfig } from "@shared/config";
-import { dayKeyFor, tzLabel, formatDateLong } from "@shared/format";
+import { dayKeyFor, tzLabel, formatDateLong, formatTime, isLive } from "@shared/format";
+import { getChannelById } from "@shared/channels";
 import { resolveTz } from "../../lib/page";
 import type { Match } from "@shared/types";
 
@@ -51,6 +52,29 @@ const origin = results[0].origin;
 const upcoming = mine
   .filter((m) => m.status === "SCHEDULED" || m.status === "TIMED")
   .sort((a, b) => a.utcDate.localeCompare(b.utcDate));
+const nextMatch = [...upcoming, ...mine.filter((m) => isLive(m.status))][0] ?? null;
+const opponentOf = (m: Match) => (teamSlugOf(m.home.name) === slug ? m.away : m.home);
+const nextOpponent = nextMatch ? opponentOf(nextMatch) : null;
+const nextChannel = nextMatch
+  ? getChannelById(nextMatch.channelId)?.nameAr ?? nextMatch.channelLabel
+  : null;
+
+/** Competitions this team appears in, as real links rather than plain text. */
+const compLinks = [
+  ...new Map(mine.map((m) => [m.competition.slug, m.competition])).values(),
+].slice(0, 6);
+
+/** Recent opponents, for crawl paths into other team pages. */
+const opponents = [
+  ...new Map(
+    mine
+      .filter((m) => m.id !== nextMatch?.id)
+      .map((m) => {
+        const t = opponentOf(m);
+        return [teamSlugOf(t.name), t] as const;
+      }),
+  ).values(),
+].slice(0, 10);
 const finished = mine
   .filter((m) => m.status === "FINISHED")
   .sort((a, b) => b.utcDate.localeCompare(a.utcDate));
@@ -111,6 +135,26 @@ const breadcrumbs = {
 
       <DemoBanner origin={origin} note={results[0].note} />
 
+      <section class="card prose">
+        <p>
+          {nextMatch && nextOpponent
+            ? `مباراة ${team.nameAr} القادمة ضد ${nextOpponent.nameAr} في ${nextMatch.competition.nameAr}، يوم ${formatDateLong(nextMatch.utcDate, tz)} الساعة ${formatTime(nextMatch.utcDate, tz)} بتوقيت ${tzLabel(tz)}${nextChannel ? `، على ${nextChannel}` : ""}.`
+            : `لا توجد مباراة قادمة لـ${team.nameAr} ضمن النافذة المنشورة حالياً (الأمس واليوم والغد).`}
+          {finished.length > 0 && ` آخر نتيجة مسجّلة: ${finished[0].home.nameAr} ${finished[0].score.home ?? "-"} — ${finished[0].score.away ?? "-"} ${finished[0].away.nameAr}.`}
+        </p>
+        {compLinks.length > 0 && (
+          <p class="small muted">
+            يشارك في:{" "}
+            {compLinks.map((c, i) => (
+              <>
+                {i > 0 && " · "}
+                <a href={`/competitions/${c.slug}/`}>{c.nameAr}</a>
+              </>
+            ))}
+          </p>
+        )}
+      </section>
+
       {live.length > 0 && (
         <section aria-labelledby="live-h">
           <div class="section-head">
@@ -146,6 +190,21 @@ const breadcrumbs = {
       )}
 
       {mine.length === 0 && <div class="empty"><p>لا توجد مباريات لهذا الفريق حالياً.</p></div>}
+
+      {opponents.length > 0 && (
+        <section aria-labelledby="opp-h">
+          <div class="section-head">
+            <h2 id="opp-h">فرق واجهها {team.nameAr} مؤخراً</h2>
+          </div>
+          <ul class="teams">
+            {opponents.map((t) => (
+              <li>
+                <a class="team" href={`/teams/${teamSlugOf(t.name)}/`}>{t.nameAr}</a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   </main>
   <Footer />

@@ -137,6 +137,10 @@ export const GET: APIRoute = async () => {
 
   // Static pages carry no `lastmod`: their real edit date is not known at
   // request time, and a wrong value is worse than an absent one.
+  // Results hub changes daily (it shows yesterday+today), so it carries
+  // today's stamp like the other day-scoped entries above.
+  entries.push({ loc: `${site}/results/`, changefreq: "daily", priority: "0.7", lastmod: dayStamp(today) });
+  entries.push({ loc: `${site}/how-to-watch/`, changefreq: "monthly", priority: "0.6" });
   entries.push({ loc: `${site}/about/`, changefreq: "monthly", priority: "0.4" });
   entries.push({ loc: `${site}/how-we-source-data/`, changefreq: "monthly", priority: "0.4" });
   entries.push({ loc: `${site}/privacy/`, changefreq: "yearly", priority: "0.2" });

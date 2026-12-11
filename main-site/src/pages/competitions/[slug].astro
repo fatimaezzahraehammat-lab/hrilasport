@@ -5,9 +5,10 @@ import Footer from "../../components/Footer.astro";
 import DemoBanner from "../../components/DemoBanner.astro";
 import MatchCard from "../../components/MatchCard.astro";
 import { getMatchesForDate, encodeMatchSlug, collectTeams } from "@shared/fixtures";
-import { competitionBySlug } from "@shared/competitions";
+import { competitionBySlug, indexableCompetitions } from "@shared/competitions";
 import { readConfig } from "@shared/config";
-import { dayKeyFor, formatDateLong, tzLabel } from "@shared/format";
+import { dayKeyFor, formatDateLong, formatTime, isLive, tzLabel } from "@shared/format";
+import { getChannelById } from "@shared/channels";
 import { resolveTz, tzQuery } from "../../lib/page";
 
 const cfg = readConfig();
@@ -42,6 +43,60 @@ const origin = sections[0]?.origin ?? "seed";
 
 const title = `مباريات ${comp.nameAr} اليوم بث مباشر — الجدول والقنوات الناقلة والنتائج | ${cfg.brandNameAr}`;
 const description = `جدول مباريات ${comp.nameAr} اليوم وغداً ونتائج الأمس: ${allMatches.length > 0 ? `${allMatches.length} مباراة في الأيام القريبة، ` : ""}المواعيد والقنوات الناقلة بث مباشر بتوقيت ${tzLabel(tz)}.`;
+
+const todayKey = dayKeyFor(0, tz);
+const todayMatches = sections.find((s) => s.dayKey === todayKey)?.matches ?? [];
+const liveMatches = allMatches.filter((m) => isLive(m.status));
+
+/**
+ * Channels are listed only when the source actually published one for a
+ * fixture in this competition. "beIN Sports HD 1" is a fact about a fixture;
+ * "the league is on beIN" would be a guess.
+ */
+const channelNames = [
+  ...new Set(
+    allMatches
+      .map((m) => getChannelById(m.channelId)?.nameAr ?? m.channelLabel)
+      .filter((n): n is string => Boolean(n)),
+  ),
+];
+const kickoffs = todayMatches
+  .map((m) => formatTime(m.utcDate, tz))
+  .filter((v, i, a) => a.indexOf(v) === i);
+
+const faq: { q: string; a: string }[] = [
+  {
+    q: `متى تُلعب مباريات ${comp.nameAr} اليوم؟`,
+    a:
+      todayMatches.length > 0
+        ? `تُلعب اليوم ${todayMatches.length} مباراة في ${comp.nameAr}، وتبدأ أولى المباريات الساعة ${kickoffs[0]} بتوقيت ${tzLabel(tz)}.`
+        : `لا توجد مباريات لـ${comp.nameAr} اليوم. يعرض الجدول أعلاه أقرب المباريات القادمة ونتائج الأمس.`,
+  },
+];
+if (channelNames.length > 0) {
+  faq.push({
+    q: `ما القنوات الناقلة لمباريات ${comp.nameAr}؟`,
+    a: `تُنقل المباريات المدرجة في الجدول عبر: ${channelNames.slice(0, 4).join("، ")}. القناة مذكورة في كل مباراة على حدة.`,
+  });
+}
+faq.push({
+  q: `هل تظهر النتائج مباشرة؟`,
+  a: `نعم. تُحدَّث حالة كل مباراة ونتيجتها تلقائياً أثناء اللعب وبعد صافرة النهاية، دون إعادة تحميل الصفحة.`,
+});
+
+const faqSchema = {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  mainEntity: faq.map((f) => ({
+    "@type": "Question",
+    name: f.q,
+    acceptedAnswer: { "@type": "Answer", text: f.a },
+  })),
+};
+
+const otherCompetitions = indexableCompetitions()
+  .filter((c) => c.slug !== slug)
+  .slice(0, 10);
 
 Astro.response.headers.set(
   "cache-control",
@@ -91,9 +146,18 @@ function dayHeading(key: string): string {
   if (diff === -1) return "نتائج الأمس";
   return formatDateLong(key + "T12:00:00Z", tz);
 }
+
+/** Previous / next day in the published window, for crawl paths. */
+const prevKey = dayKeyFor(-1, tz);
+const nextKey = dayKeyFor(1, tz);
 ---
 
-<Base title={title} description={description} canonicalPath={canonicalPath} schema={[schema, breadcrumbs]}>
+<Base
+  title={title}
+  description={description}
+  canonicalPath={canonicalPath}
+  schema={[schema, breadcrumbs, faqSchema]}
+>
   <Header />
   <main class="main" id="main">
     <div class="wrap stack">
@@ -105,15 +169,32 @@ function dayHeading(key: string): string {
 
       <div class="head">
         <div>
-          <h1>{comp.nameAr}</h1>
-          <p class="head__sub">{/[A-Za-z]/.test(comp.name) ? `${comp.name} · ` : ""}{comp.areaAr}</p>
+          <h1>مباريات {comp.nameAr} اليوم</h1>
+          <p class="head__sub">
+            {/[A-Za-z]/.test(comp.name) ? `${comp.name} · ` : ""}{comp.areaAr} · {formatDateLong(new Date().toISOString(), tz)}
+          </p>
         </div>
-        <a class="btn btn--ghost" href={`/matches/${dayKeyFor(0, tz)}/${tzQuery(tz)}`}>
+        <a class="btn btn--ghost" href={`/matches/${todayKey}/${tzQuery(tz)}`}>
           كل مباريات اليوم
         </a>
       </div>
 
       <DemoBanner origin={origin} note={sections[0]?.note} />
+
+      <section class="card prose">
+        <p>
+          {todayMatches.length > 0
+            ? `جدول مباريات ${comp.nameAr} اليوم يضم ${todayMatches.length} مباراة، وتبدأ أولى المواجهات الساعة ${kickoffs[0]} بتوقيت ${tzLabel(tz)}.`
+            : `لا توجد مباريات لـ${comp.nameAr} اليوم، ويعرض الجدول أدناه أقرب المواجهات القادمة ونتائج الأمس.`}
+          {liveMatches.length > 0 && ` هناك ${liveMatches.length} مباراة جارية الآن.`}
+          {channelNames.length > 0 && ` القنوات الناقلة المتوفرة في الجدول: ${channelNames.slice(0, 3).join("، ")}.`}
+        </p>
+        <p class="small muted">
+          تُحدَّث المواعيد والنتائج تلقائياً. يمكنك تغيير التوقيت من أعلى الصفحة، أو
+          الانتقال إلى <a href={`/matches/${prevKey}/${tzQuery(tz)}`}>نتائج الأمس</a> و
+          <a href={`/matches/${nextKey}/${tzQuery(tz)}`}>مباريات الغد</a>.
+        </p>
+      </section>
 
       {sections.length === 0 ? (
         <div class="empty">
@@ -145,6 +226,34 @@ function dayHeading(key: string): string {
             {teams.map((t) => (
               <li>
                 <a class="team" href={`/teams/${t.slug}/`}>{t.nameAr}</a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <section class="card prose" aria-labelledby="faq-h">
+        <h2 id="faq-h">أسئلة شائعة عن {comp.nameAr}</h2>
+        {faq.map((f) => (
+          <div class="faq__item">
+            <details>
+              <summary>{f.q}</summary>
+              <p>{f.a}</p>
+            </details>
+          </div>
+        ))}
+      </section>
+
+      {otherCompetitions.length > 0 && (
+        <section aria-labelledby="others-h">
+          <div class="section-head">
+            <h2 id="others-h">بطولات أخرى</h2>
+            <a class="small muted" href="/competitions/">الكل</a>
+          </div>
+          <ul class="teams">
+            {otherCompetitions.map((c) => (
+              <li>
+                <a class="team" href={`/competitions/${c.slug}/`}>{c.nameAr}</a>
               </li>
             ))}
           </ul>
