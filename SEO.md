@@ -168,11 +168,25 @@ Add, server-rendered, to every match page (no new data source needed):
 
 This turns a table row into a page that can answer a query.
 
+Status: FAQ shipped. The teams' recent results are now listed too, but
+inside a 2-day published window they can only appear when a team plays
+twice in two days (daily-rhythm youth tournaments); measured 2026-12-13,
+0 of 56 match pages had such a fixture, so the block is dormant rather
+than empty-by-error.
+
 ### Day 4 — per-match social image
 
 Generate an OG card per fixture (team names + kickoff + score) at
 `/og/[match].png`, cache it at the edge, reference it in the page head. This is
 the highest-leverage CTR change for a niche that spreads through chat apps.
+
+Status: shipped as SVG. `/og/[slug]` renders a 1200×630 card per fixture
+(competition, teams, score when played, kickoff) and match pages emit it
+as a *second* og:image after the static raster default. WhatsApp and
+Facebook rasterise only JPG/PNG, so they keep the branded default;
+platforms that rasterise SVG (Discord, Telegram, browsers) get the
+fixture's own card. A numbered PNG per fixture would need a bundled
+rasteriser plus an Arabic font on the Worker.
 
 ### Day 5 — internal linking and hubs
 
@@ -186,6 +200,13 @@ the highest-leverage CTR change for a niche that spreads through chat apps.
 Write one long, honest page — e.g. "القنوات الناقلة للدوري السعودي 2026: الدليل
 الكامل". It targets the query people search *before* a fixture and it is the
 kind of page that can rank without freshness. One per week, not twenty at once.
+
+Status: shipped as a data-driven guide at `/guides/saudi-pro-league/`. It
+lists only channels the source actually published for Saudi fixtures in
+the current window (grouped by channel, every fixture linked), asserts
+no rights beyond the schedule, and is `noindex` + absent from the sitemap
+while the window holds no Saudi fixtures (checked 2026-12-13: none in
+Dec 12–14). It activates itself when the source publishes a round.
 
 ### Day 7 — review the data, not the vibes
 
