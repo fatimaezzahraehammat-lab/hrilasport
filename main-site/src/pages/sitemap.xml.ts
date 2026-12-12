@@ -60,6 +60,7 @@ export const GET: APIRoute = async () => {
   const teamStamp = new Map<string, string>();
   const pairStamp = new Map<string, string>();
   const matchEntries: Entry[] = [];
+  let hasSaudiLeague = false;
 
   try {
     for (const offset of windowOffsets) {
@@ -96,6 +97,7 @@ export const GET: APIRoute = async () => {
         if ((competitionStamp.get(m.competition.slug) ?? "") < stamp) {
           competitionStamp.set(m.competition.slug, stamp);
         }
+        if (m.competition.slug === "saudi-pro-league") hasSaudiLeague = true;
 
         const pair = h2hPairOf(m);
         if (!pair) continue;
@@ -140,6 +142,16 @@ export const GET: APIRoute = async () => {
   // Results hub changes daily (it shows yesterday+today), so it carries
   // today's stamp like the other day-scoped entries above.
   entries.push({ loc: `${site}/results/`, changefreq: "daily", priority: "0.7", lastmod: dayStamp(today) });
+  // The Saudi channels guide is data-driven: only submitted while the
+  // source actually publishes Saudi fixtures (the page is noindex otherwise).
+  if (hasSaudiLeague) {
+    entries.push({
+      loc: `${site}/guides/saudi-pro-league/`,
+      changefreq: "daily",
+      priority: "0.6",
+      lastmod: dayStamp(today),
+    });
+  }
   entries.push({ loc: `${site}/how-to-watch/`, changefreq: "monthly", priority: "0.6" });
   entries.push({ loc: `${site}/about/`, changefreq: "monthly", priority: "0.4" });
   entries.push({ loc: `${site}/how-we-source-data/`, changefreq: "monthly", priority: "0.4" });

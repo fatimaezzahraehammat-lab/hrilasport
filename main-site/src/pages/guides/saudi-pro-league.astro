@@ -1,0 +1,305 @@
+---
+import Base from "../../layouts/Base.astro";
+import Header from "../../components/Header.astro";
+import Footer from "../../components/Footer.astro";
+import DemoBanner from "../../components/DemoBanner.astro";
+import { getMatchesForDate, encodeMatchSlug } from "@shared/fixtures";
+import { getChannelById } from "@shared/channels";
+import { readConfig } from "@shared/config";
+import { dayKeyFor, formatDateLong, formatTime, tzLabel } from "@shared/format";
+import { resolveTz, tzQuery } from "../../lib/page";
+import type { Match } from "@shared/types";
+
+const cfg = readConfig();
+const tz = resolveTz(Astro.url);
+const watchBase = cfg.watchUrl.replace(/\/$/, "");
+const SLUG = "saudi-pro-league";
+
+/**
+ * Data-driven guide: every channel named here is one the source actually
+ * published for a Saudi Pro League fixture in the current window
+ * (yesterday/today/tomorrow). Nothing is asserted about rights beyond
+ * what the schedule itself lists, and when the window holds no Saudi
+ * fixtures the page is noindex rather than a thin shell.
+ */
+const offsets = [-1, 0, 1] as const;
+const keys = offsets.map((o) => dayKeyFor(o, tz));
+const days = await Promise.all(keys.map((k) => getMatchesForDate(k, tz)));
+
+const all: Match[] = days
+  .flatMap((d) => d.matches)
+  .filter((m) => m.competition.slug === SLUG)
+  .sort((a, b) => a.utcDate.localeCompare(b.utcDate));
+
+const compNameAr = all[0]?.competition.nameAr ?? "الدوري السعودي للمحترفين";
+
+interface ChannelGroup {
+  key: string;
+  nameAr: string;
+  channelId: string | null;
+  matches: Match[];
+}
+const groups = new Map<string, ChannelGroup>();
+for (const m of all) {
+  const ch = getChannelById(m.channelId);
+  const nameAr = ch?.nameAr ?? m.channelLabel ?? null;
+  const key = m.channelId ?? (nameAr ? `label:${nameAr}` : "unknown");
+  const g =
+    groups.get(key) ??
+    ({
+      key,
+      nameAr: nameAr ?? "غير معلنة بعد",
+      channelId: m.channelId ?? null,
+      matches: [],
+    } as ChannelGroup);
+  g.matches.push(m);
+  groups.set(key, g);
+}
+const channelGroups = [...groups.values()].filter((g) => g.key !== "unknown");
+const unknownGroup = groups.get("unknown");
+const knownChannels = channelGroups.map((g) => g.nameAr);
+
+const nextMatch =
+  all.find((m) => m.status === "SCHEDULED" || m.status === "TIMED") ??
+  all.find((m) => m.status === "LIVE" || m.status === "PAUSED") ??
+  null;
+
+const noindex = all.length === 0;
+
+const origin = days.some((d) => d.origin === "error")
+  ? "error"
+  : days.some((d) => d.origin === "stale")
+    ? "stale"
+    : days.every((d) => d.origin === "unavailable")
+      ? "unavailable"
+      : days.some((d) => d.origin === "live")
+        ? "live"
+        : "cache";
+
+const site = cfg.siteUrl.replace(/\/$/, "");
+const canonicalPath = "/guides/saudi-pro-league/";
+const todayKey = dayKeyFor(0, tz);
+
+const title = `القنوات الناقلة للدوري السعودي للمحترفين — مواعيد المباريات والقنوات | ${cfg.brandNameAr}`;
+const description =
+  all.length > 0
+    ? `القنوات الناقلة لمباريات ${compNameAr} كما هي منشورة في الجدول حالياً: ${knownChannels.slice(0, 3).join("، ") || "لم تُعلن قناة بعد"}. مواعيد المباريات والنتائج بتوقيت ${tzLabel(tz)}.`
+    : `مواعيد مباريات ${compNameAr} وقنواتها الناقلة كما تُنشر في الجدول، بتوقيت ${tzLabel(tz)}.`;
+
+const faq: { q: string; a: string }[] = [];
+if (knownChannels.length > 0) {
+  faq.push({
+    q: "ما القنوات الناقلة للدوري السعودي للمحترفين حالياً؟",
+    a: `بحسب ما هو منشور في جدول المباريات الآن، تُنقل مباريات ${compNameAr} عبر: ${knownChannels.join("، ")}. القناة تُذكر لكل مباراة على حدة في الجدول.`,
+  });
+}
+if (nextMatch) {
+  faq.push({
+    q: "متى تُلعب المباراة القادمة في الدوري السعودي؟",
+    a: `${nextMatch.home.nameAr} ضد ${nextMatch.away.nameAr} يوم ${formatDateLong(nextMatch.utcDate, tz)} الساعة ${formatTime(nextMatch.utcDate, tz)} بتوقيت ${tzLabel(tz)}.`,
+  });
+}
+faq.push({
+  q: "لماذا لا تظهر قناة لبعض المباريات؟",
+  a: "يُنشر اسم القناة لكل مباراة كما يصل من مصدر الجدول. عندما لا تكون القناة معلنة بعد، تظهر المباراة دون قناة بدلاً من تخمين قناة قد لا تنقلها.",
+});
+faq.push({
+  q: "ما النافذة التي يغطيها هذا الدليل؟",
+  a: "مصدر البيانات ينشر مباريات الأمس واليوم والغد فقط، لذلك يعرض هذا الدليل تلك النافذة ويُحدَّث تلقائياً عند نشر جدول جديد.",
+});
+
+const faqSchema = {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  mainEntity: faq.map((f) => ({
+    "@type": "Question",
+    name: f.q,
+    acceptedAnswer: { "@type": "Answer", text: f.a },
+  })),
+};
+
+const breadcrumbs = {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  itemListElement: [
+    { "@type": "ListItem", position: 1, name: "الرئيسية", item: site + "/" },
+    { "@type": "ListItem", position: 2, name: "البطولات", item: `${site}/competitions/` },
+    {
+      "@type": "ListItem",
+      position: 3,
+      name: compNameAr,
+      item: `${site}/competitions/${SLUG}/`,
+    },
+    { "@type": "ListItem", position: 4, name: "القنوات الناقلة", item: site + canonicalPath },
+  ],
+};
+
+const matchLine = (m: Match) =>
+  `${m.home.nameAr} ضد ${m.away.nameAr} — ${formatDateLong(m.utcDate, tz)}، ${formatTime(m.utcDate, tz)} بتوقيت ${tzLabel(tz)}`;
+---
+
+<Base
+  title={title}
+  description={description}
+  canonicalPath={canonicalPath}
+  noindex={noindex}
+  schema={[breadcrumbs, faqSchema]}
+>
+  <Header />
+  <main class="main" id="main">
+    <div class="wrap stack">
+      <nav class="crumbs" aria-label="مسار التنقل">
+        <a href="/">الرئيسية</a>
+        <span aria-hidden="true">/</span>
+        <a href="/competitions/">البطولات</a>
+        <span aria-hidden="true">/</span>
+        <a href={`/competitions/${SLUG}/`}>{compNameAr}</a>
+        <span aria-hidden="true">/</span>
+        <span aria-current="page">القنوات الناقلة</span>
+      </nav>
+
+      <div class="head">
+        <div>
+          <h1>القنوات الناقلة للدوري السعودي للمحترفين</h1>
+          <p class="head__sub">
+            بحسب ما هو منشور في الجدول حالياً · بتوقيت {tzLabel(tz)}
+          </p>
+        </div>
+        <a class="btn btn--ghost" href={`/competitions/${SLUG}/`}>
+          جدول البطولة
+        </a>
+      </div>
+
+      <DemoBanner origin={origin} note={days.find((d) => d.note)?.note} />
+
+      <section class="card prose">
+        <p>
+          {all.length > 0 ? (
+            <>
+              تعرض هذه الصفحة القنوات الناقلة لمباريات <strong>{compNameAr}</strong> كما
+              هي منشورة في الجدول الآن: {all.length} مباراة في نافذة الأمس واليوم والغد
+              {knownChannels.length > 0 && (
+                <>
+                  ، موزّعة على {knownChannels.length === 1 ? "قناة واحدة" : `${knownChannels.length} قنوات`} (
+                  {knownChannels.join("، ")}).
+                </>
+              )}
+              {unknownGroup && (
+                <> {unknownGroup.matches.length} مباراة لم تُعلن قناتها بعد.</>
+              )}
+            </>
+          ) : (
+            <>
+              لا توجد مباريات لـ<strong>{compNameAr}</strong> في النافذة المنشورة حالياً
+              (الأمس واليوم والغد). عندما ينشر المصدر جدولاً جديداً تظهر هنا المواعيد
+              والقنوات كما هي منشورة.
+            </>
+          )}
+        </p>
+        <p>
+          أسماء القنوات مأخوذة من بيانات كل مباراة على حدة، وليست قائمة حقوق ثابتة:
+          قد تتغير القناة من مباراة لأخرى، والقرار النهائي في النقل يعود للقنوات
+          وأصحاب الحقوق. لطريقة المشاهدة خطوة بخطوة راجع{" "}
+          <a href="/how-to-watch/">كيف تشاهد المباريات</a>.
+        </p>
+      </section>
+
+      {channelGroups.map((g) => {
+        const ch = g.channelId ? getChannelById(g.channelId) : undefined;
+        return (
+          <section aria-labelledby={`ch-${g.key.replace(/[^a-z0-9-]/gi, "")}`}>
+            <div class="section-head">
+              <h2 id={`ch-${g.key.replace(/[^a-z0-9-]/gi, "")}`}>{g.nameAr}</h2>
+              {ch && (
+                <a class="small muted" href={`${watchBase}/channels/${ch.slug}/`} rel="noopener">
+                  صفحة القناة
+                </a>
+              )}
+            </div>
+            <ul class="guide__list">
+              {g.matches.map((m) => (
+                <li>
+                  <a href={`/match/${encodeURIComponent(encodeMatchSlug(m))}/`}>
+                    {matchLine(m)}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </section>
+        );
+      })}
+
+      {unknownGroup && (
+        <section aria-labelledby="ch-unknown">
+          <div class="section-head">
+            <h2 id="ch-unknown">قناتها لم تُعلن بعد</h2>
+          </div>
+          <ul class="guide__list">
+            {unknownGroup.matches.map((m) => (
+              <li>
+                <a href={`/match/${encodeURIComponent(encodeMatchSlug(m))}/`}>
+                  {matchLine(m)}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <section class="card prose" aria-labelledby="faq-h">
+        <h2 id="faq-h">أسئلة شائعة</h2>
+        {faq.map((f) => (
+          <div class="faq__item">
+            <details>
+              <summary>{f.q}</summary>
+              <p>{f.a}</p>
+            </details>
+          </div>
+        ))}
+      </section>
+
+      <p class="small muted">
+        تابع أيضاً: <a href={`/competitions/${SLUG}/`}>جدول {compNameAr}</a> ·
+        <a href={`/matches/${todayKey}/${tzQuery(tz)}`}>مباريات اليوم</a> ·
+        <a href="/results/">النتائج</a>
+      </p>
+    </div>
+  </main>
+  <Footer />
+</Base>
+
+<style>
+  .crumbs {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 12.5px;
+    color: var(--text-3);
+  }
+  .crumbs a:hover {
+    color: var(--lime);
+  }
+
+  .guide__list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 2px;
+  }
+
+  .guide__list li a {
+    display: block;
+    padding: 9px 12px;
+    border-radius: var(--r-sm);
+    background: var(--ink-800);
+    color: var(--text-1);
+    font-size: 13.5px;
+    text-decoration: none;
+  }
+
+  .guide__list li a:hover {
+    background: var(--ink-700);
+    color: var(--lime);
+  }
+</style>

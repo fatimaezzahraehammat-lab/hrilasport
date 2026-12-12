@@ -194,6 +194,11 @@ const nextKey = dayKeyFor(1, tz);
           الانتقال إلى <a href={`/matches/${prevKey}/${tzQuery(tz)}`}>نتائج الأمس</a> و
           <a href={`/matches/${nextKey}/${tzQuery(tz)}`}>مباريات الغد</a>.
         </p>
+        {slug === "saudi-pro-league" && (
+          <p>
+            دليل القنوات: <a href="/guides/saudi-pro-league/">القنوات الناقلة للدوري السعودي للمحترفين</a> بحسب ما هو منشور في الجدول حالياً.
+          </p>
+        )}
       </section>
 
       {sections.length === 0 ? (
