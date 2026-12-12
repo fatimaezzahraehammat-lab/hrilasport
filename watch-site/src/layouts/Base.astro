@@ -1,6 +1,7 @@
 ---
 import "../styles/global.css";
 import { readConfig } from "@shared/config";
+import { metaTitle, metaDescription } from "@shared/format";
 
 export interface Props {
   title: string;
@@ -20,6 +21,10 @@ const cfg = readConfig();
 const site = Astro.site?.href.replace(/\/$/, "") ?? cfg.watchUrl.replace(/\/$/, "");
 const canonical = site + (canonicalPath.startsWith("/") ? canonicalPath : `/${canonicalPath}`);
 const image = `${site}/og-default.png`;
+
+// Keep the meta text inside what Google and social cards show.
+const pageTitle = metaTitle(title);
+const pageDescription = metaDescription(description);
 
 const schemas: Record<string, any>[] = [
   {
@@ -56,8 +61,8 @@ if (schema) schemas.push(...(Array.isArray(schema) ? schema : [schema]));
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>{title}</title>
-    <meta name="description" content={description} />
+    <title>{pageTitle}</title>
+    <meta name="description" content={pageDescription} />
     <link rel="canonical" href={canonical} />
     {
       noindex ? (
@@ -74,19 +79,20 @@ if (schema) schemas.push(...(Array.isArray(schema) ? schema : [schema]));
     <meta property="og:locale" content="ar_AR" />
     <meta property="og:type" content={ogType} />
     <meta property="og:site_name" content={cfg.brandNameAr} />
-    <meta property="og:title" content={title} />
-    <meta property="og:description" content={description} />
+    <meta property="og:title" content={pageTitle} />
+    <meta property="og:description" content={pageDescription} />
     <meta property="og:url" content={canonical} />
     <meta property="og:image" content={image} />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content={title} />
-    <meta name="twitter:description" content={description} />
+    <meta name="twitter:title" content={pageTitle} />
+    <meta name="twitter:description" content={pageDescription} />
     <meta name="twitter:image" content={image} />
     <link rel="alternate" hreflang="ar" href={canonical} />
     <link rel="alternate" hreflang="x-default" href={canonical} />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
     {/* Emitted only when the owner sets the env var; no placeholder can ship. */}
     {cfg.gscVerification && (

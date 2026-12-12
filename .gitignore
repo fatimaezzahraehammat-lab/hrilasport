@@ -4,6 +4,11 @@ node_modules/
 # local commit-message scratch files (written with -F, deleted after use)
 .git-commit-msg.txt
 
+# local audit/probe scratch output
+.audit*.mjs
+.audit*-out.txt
+.build-*.log
+
 # build output
 dist/
 .astro/

@@ -185,6 +185,60 @@ export function isPlayed(status: string): boolean {
   return status === "FINISHED";
 }
 
+/**
+ * Cut a meta string on a word boundary, keeping at least 60% of the budget.
+ * Used as the last resort by the two helpers below.
+ */
+function trimToWord(value: string, max: number): string {
+  const slice = value.slice(0, max);
+  const at = slice.lastIndexOf(" ");
+  const kept = at > max * 0.6 ? slice.slice(0, at) : slice;
+  return kept.replace(/[\s،,;:|\-—–]+$/u, "").trim();
+}
+
+/**
+ * Title that fits a search result.
+ *
+ * Google shows about 600px of text, which is roughly 70 characters of Arabic.
+ * A longer title is not penalised, but the tail is cut: the brand name goes
+ * first, then the clause after the dash, then the last words.
+ */
+export function metaTitle(value: string, max: number = 70): string {
+  const title = (value ?? "").replace(/\s+/g, " ").trim();
+  if (title.length <= max) return title;
+
+  const segments = title.split(" | ");
+  if (segments.length > 1) {
+    const withoutBrand = segments.slice(0, -1).join(" | ");
+    if (withoutBrand.length <= max) return withoutBrand;
+  }
+
+  const head = title.split(" — ")[0];
+  if (head.length <= max) return head;
+
+  return trimToWord(head, max);
+}
+
+/**
+ * Description that fits a search result and a social card (about 160 chars).
+ * Cuts at a sentence end when one is close enough, otherwise at a word, and
+ * marks the cut with an ellipsis so it does not read as a broken sentence.
+ */
+export function metaDescription(value: string, max: number = 158): string {
+  const text = (value ?? "").replace(/\s+/g, " ").trim();
+  if (text.length <= max) return text;
+
+  const slice = text.slice(0, max);
+  const end = Math.max(
+    slice.lastIndexOf(". "),
+    slice.lastIndexOf("؟ "),
+    slice.lastIndexOf("! "),
+  );
+  if (end >= max * 0.55) return slice.slice(0, end + 1).trim();
+
+  return trimToWord(text, max) + "…";
+}
+
 /** ISO date (YYYY-MM-DD) used in URLs. */
 export function isoDate(utcIso: string, tz: string = DEFAULT_TZ): string {
   return localDateKey(new Date(utcIso), tz);
