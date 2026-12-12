@@ -66,6 +66,28 @@ const related = day.matches
   .filter((m) => m.competition.slug === match.competition.slug && m.id !== match.id)
   .slice(0, 6);
 
+// Each team's latest finished results inside the published window
+// (yesterday + today). The source publishes no older history, so the
+// section states its own window rather than implying a full record.
+const yday = await getDayMatches(-1, tz);
+const windowMatches = [...yday.matches, ...day.matches];
+const recentFor = (side: { name: string }) => {
+  const slug = teamSlugOf(side.name);
+  return windowMatches
+    .filter(
+      (m) =>
+        m.id !== match.id &&
+        m.status === "FINISHED" &&
+        m.score.home != null &&
+        m.score.away != null,
+    )
+    .filter((m) => teamSlugOf(m.home.name) === slug || teamSlugOf(m.away.name) === slug)
+    .sort((a, b) => b.utcDate.localeCompare(a.utcDate))
+    .slice(0, 3);
+};
+const homeRecent = recentFor(match.home);
+const awayRecent = recentFor(match.away);
+
 const statusForSchema =
   match.status === "FINISHED"
     ? "https://schema.org/EventScheduled"
@@ -195,6 +217,7 @@ const faqSchema = {
   description={description}
   canonicalPath={canonicalPath}
   ogType="article"
+  ogImageExtra={`${site}/og/${encodeURIComponent(encodeMatchSlug(match))}`}
   schema={[schema, breadcrumbs, faqSchema]}
 >
   <Header />
@@ -323,6 +346,45 @@ const faqSchema = {
           </ul>
         </details>
       </section>
+
+      {(homeRecent.length > 0 || awayRecent.length > 0) && (
+        <section class="card prose" aria-labelledby="recent-h">
+          <h2 id="recent-h">آخر نتائج الفريقين</h2>
+          <p class="small muted">ضمن النافذة المنشورة حالياً (الأمس واليوم).</p>
+          <div class="recent__grid">
+            {homeRecent.length > 0 && (
+              <div>
+                <h3>آخر مباريات {match.home.nameAr}</h3>
+                <ul class="recent__list">
+                  {homeRecent.map((m) => (
+                    <li>
+                      <a href={`/match/${encodeURIComponent(encodeMatchSlug(m))}/`}>
+                        {m.home.nameAr} <span class="num" dir="ltr">{m.score.home} - {m.score.away}</span> {m.away.nameAr}
+                      </a>
+                      <span class="tiny muted">{formatDateLong(m.utcDate, tz)}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {awayRecent.length > 0 && (
+              <div>
+                <h3>آخر مباريات {match.away.nameAr}</h3>
+                <ul class="recent__list">
+                  {awayRecent.map((m) => (
+                    <li>
+                      <a href={`/match/${encodeURIComponent(encodeMatchSlug(m))}/`}>
+                        {m.home.nameAr} <span class="num" dir="ltr">{m.score.home} - {m.score.away}</span> {m.away.nameAr}
+                      </a>
+                      <span class="tiny muted">{formatDateLong(m.utcDate, tz)}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        </section>
+      )}
 
       <section class="card prose" aria-labelledby="about-h">
         <h2 id="about-h">عن المباراة</h2>
@@ -656,6 +718,51 @@ const faqSchema = {
     .sb__crest {
       width: 46px;
       height: 46px;
+    }
+  }
+
+  .recent__grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 18px;
+  }
+
+  .recent__grid h3 {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text-1);
+    margin: 0 0 8px;
+  }
+
+  .recent__list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 6px;
+  }
+
+  .recent__list li {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    font-size: 13px;
+  }
+
+  .recent__list a {
+    color: var(--text-2);
+    text-decoration: none;
+  }
+
+  .recent__list a:hover {
+    color: var(--lime);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  @media (max-width: 640px) {
+    .recent__grid {
+      grid-template-columns: 1fr;
     }
   }
 </style>
