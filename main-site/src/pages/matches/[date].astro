@@ -7,10 +7,14 @@ import DemoBanner from "../../components/DemoBanner.astro";
 import MatchGroups from "../../components/MatchGroups.astro";
 import { getMatchesForDate, encodeMatchSlug } from "@shared/fixtures";
 import { readConfig } from "@shared/config";
+import { compareMatches } from "@shared/competitions";
+import { getChannelById } from "@shared/channels";
 import {
   formatDateLong,
   formatDateTitle,
+  formatTime,
   dayKeyFor,
+  matchCountAr,
   tzLabel,
   DEFAULT_TZ,
 } from "@shared/format";
@@ -63,6 +67,91 @@ const nextKey = shiftKey(1);
 const isToday = diffDays === 0;
 const isPast = diffDays < 0;
 
+/** Everything below is read off the fixtures themselves, never assumed. */
+const kickoffs = day.matches.map((m) => m.utcDate).sort();
+const firstKickoff = kickoffs.length > 0 ? formatTime(kickoffs[0], tz) : null;
+const lastKickoff = kickoffs.length > 0 ? formatTime(kickoffs[kickoffs.length - 1], tz) : null;
+const channelNames = [
+  ...new Set(
+    day.matches
+      .map((m) => getChannelById(m.channelId)?.nameAr ?? m.channelLabel)
+      .filter((n): n is string => Boolean(n)),
+  ),
+];
+const leadCompetitions = groups.slice(0, 3).map((g) => g.nameAr);
+const hasScore = (m: (typeof day.matches)[number]) =>
+  m.score.home !== null && m.score.away !== null;
+const highlights = isPast
+  ? day.matches
+      .filter((m) => m.status === "FINISHED" && hasScore(m))
+      .sort(compareMatches)
+      .slice(0, 6)
+  : [];
+
+const windowNote =
+  firstKickoff === null
+    ? ""
+    : lastKickoff !== null && lastKickoff !== firstKickoff
+      ? `، وتبدأ أولى المباريات الساعة ${firstKickoff} بتوقيت ${tzLabel(tz)} وآخرها في ${lastKickoff}`
+      : `، وتبدأ المباريات الساعة ${firstKickoff} بتوقيت ${tzLabel(tz)}`;
+
+const liveNote = stats.live > 0 ? `، منها ${matchCountAr(stats.live)} جارية الآن` : "";
+
+const lead = isPast
+  ? `أُقيمت يوم ${dateLong} ${matchCountAr(stats.total)} ضمن ${groups.length} بطولة${stats.finished > 0 && stats.finished < stats.total ? `، انتهت منها ${matchCountAr(stats.finished)}` : ""}${stats.live > 0 ? ` ولا تزال ${matchCountAr(stats.live)} جارية` : ""}.`
+  : `${isToday ? "يضم جدول اليوم" : `يضم جدول ${dateLong}`} ${matchCountAr(stats.total)} موزّعة على ${groups.length} بطولة${liveNote}${windowNote}.`;
+
+const faq: { q: string; a: string }[] = [];
+if (isPast) {
+  faq.push({
+    q: `كم عدد مباريات ${dateLong}؟`,
+    a: `أُقيمت يوم ${dateLong} ${matchCountAr(stats.total)} ضمن ${groups.length} بطولة${stats.finished > 0 ? `، انتهت منها ${matchCountAr(stats.finished)}` : ""}${stats.live > 0 ? ` ولا تزال ${matchCountAr(stats.live)} جارية` : ""}. القائمة الكاملة بالنتائج مرتبة حسب البطولة في أعلى الصفحة.`,
+  });
+  if (highlights.length > 0) {
+    faq.push({
+      q: `ما نتائج أبرز مباريات ${dateLong}؟`,
+      a: highlights
+        .map(
+          (m) =>
+            `${m.home.nameAr} ${m.score.home}-${m.score.away} ${m.away.nameAr} (${m.competition.nameAr})`,
+        )
+        .join("، ") + ".",
+    });
+  }
+} else {
+  faq.push({
+    q: `متى تبدأ مباريات ${isToday ? "اليوم" : dateLong}؟`,
+    a:
+      firstKickoff === null
+        ? "لا توجد مباريات مدرجة في هذا اليوم حتى الآن."
+        : `تبدأ أولى المباريات الساعة ${firstKickoff} بتوقيت ${tzLabel(tz)}${lastKickoff && lastKickoff !== firstKickoff ? `، وآخر مباراة تنطلق الساعة ${lastKickoff}` : ""}. المواعيد معروضة بتوقيت ${tzLabel(tz)} ويمكن تغييرها من صفحة أي مباراة.`,
+  });
+  faq.push({
+    q: `كم عدد مباريات ${isToday ? "اليوم" : dateLong}؟`,
+    a: `${matchCountAr(stats.total)} في ${groups.length} بطولة${leadCompetitions.length > 0 ? `، أبرزها ${leadCompetitions.join("، ")}` : ""}${stats.live > 0 ? `، و${matchCountAr(stats.live)} جارية الآن` : ""}.`,
+  });
+}
+if (channelNames.length > 0) {
+  faq.push({
+    q: `ما القنوات الناقلة لمباريات ${isToday ? "اليوم" : dateLong}؟`,
+    a: `بحسب ما نشره المصدر: ${channelNames.slice(0, 5).join("، ")}${channelNames.length > 5 ? " وغيرها" : ""}. القناة مذكورة في صفحة كل مباراة على حدة، والقائمة الكاملة في صفحة القنوات الناقلة.`,
+  });
+}
+faq.push({
+  q: "هل تُحدَّث النتائج مباشرة؟",
+  a: "نعم. تتحدث حالة كل مباراة ونتيجتها تلقائياً أثناء اللعب وبعد صافرة النهاية، دون إعادة تحميل الصفحة.",
+});
+
+const faqSchema = {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  mainEntity: faq.map((f) => ({
+    "@type": "Question",
+    name: f.q,
+    acceptedAnswer: { "@type": "Answer", text: f.a },
+  })),
+};
+
 const title = isToday
   ? `مباريات اليوم ${dateTitle} — جدول المباريات والنتائج | ${cfg.brandNameAr}`
   : isPast
@@ -113,7 +202,7 @@ const breadcrumbs = {
 };
 ---
 
-<Base title={title} description={description} canonicalPath={canonicalPath} noindex={noindex} schema={[schema, breadcrumbs]}>
+<Base title={title} description={description} canonicalPath={canonicalPath} noindex={noindex} schema={[schema, breadcrumbs, faqSchema]}>
   <Header />
   <main class="main" id="main">
     <div class="wrap stack">
@@ -135,8 +224,51 @@ const breadcrumbs = {
 
       <DemoBanner origin={day.origin} note={day.note} />
 
+      {groups.length > 0 && (
+        <section class="card prose" aria-labelledby="summary-h">
+          <h2 id="summary-h">
+            {isToday ? "ملخص مباريات اليوم" : isPast ? `ملخص نتائج ${dateTitle}` : `ملخص مباريات ${dateTitle}`}
+          </h2>
+          <p>{lead}</p>
+          <p>
+            اضغط على أي مباراة للوصول إلى صفحتها الكاملة: القناة الناقلة، والموعد
+            بتوقيتات أخرى، ومواجهة الفريقين السابقة. وتجد قائمة كل قنوات البث
+            في <a href="/channels/">دليل القنوات الناقلة</a>، وشرح اختيار المصدر
+            في <a href="/how-to-watch/">كيف تشاهد</a>.
+          </p>
+        </section>
+      )}
+
+      {highlights.length > 0 && (
+        <section aria-labelledby="hl-h">
+          <div class="section-head">
+            <h2 id="hl-h">أبرز نتائج {dateTitle}</h2>
+          </div>
+          <ul class="scores">
+            {highlights.map((m) => (
+              <li>
+                <a href={`/match/${encodeMatchSlug(m)}/`}>
+                  <span class="scores__teams">
+                    {m.home.nameAr} <b class="num">{m.score.home} - {m.score.away}</b> {m.away.nameAr}
+                  </span>
+                  <span class="scores__comp">{m.competition.nameAr}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {groups.length > 0 ? (
-        <MatchGroups groups={groups} tz={tz} />
+        <section aria-labelledby="all-h">
+          <div class="section-head">
+            <h2 id="all-h">
+              {isToday ? "المباريات حسب البطولة" : isPast ? "النتائج حسب البطولة" : "المباريات حسب البطولة"}
+            </h2>
+            <span class="chip num">{stats.total} مباراة</span>
+          </div>
+          <MatchGroups groups={groups} tz={tz} />
+        </section>
       ) : (
         <div class="empty">
           <p>
@@ -155,6 +287,25 @@ const breadcrumbs = {
           </p>
         </div>
       )}
+
+      <section class="card prose" aria-labelledby="faq-h">
+        <h2 id="faq-h">أسئلة شائعة عن مباريات {isToday ? "اليوم" : dateLong}</h2>
+        {faq.map((f) => (
+          <div class="faq__item">
+            <details>
+              <summary>{f.q}</summary>
+              <p>{f.a}</p>
+            </details>
+          </div>
+        ))}
+        <p class="small muted">
+          روابط سريعة: <a href="/matches/today/">مباريات اليوم</a> ·
+          <a href="/matches/tomorrow/">مباريات الغد</a> ·
+          <a href="/matches/yesterday/">نتائج الأمس</a> ·
+          <a href="/competitions/">كل البطولات</a> ·
+          <a href="/results/">نتائج الأيام الماضية</a>
+        </p>
+      </section>
     </div>
   </main>
   <Footer />
@@ -221,5 +372,45 @@ const breadcrumbs = {
     font-weight: 600;
     color: var(--text-1);
     margin-bottom: 6px;
+  }
+
+  .scores {
+    display: grid;
+    gap: 6px;
+  }
+
+  .scores a {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 13px;
+    background: var(--ink-700);
+    border: 1px solid var(--line);
+    border-radius: var(--r-sm);
+    font-size: 13.5px;
+    color: var(--text-1);
+    transition: border-color 0.15s ease;
+  }
+
+  .scores a:hover {
+    border-color: var(--line-strong);
+  }
+
+  .scores__teams {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 7px;
+    flex-wrap: wrap;
+  }
+
+  .scores__teams b {
+    color: var(--lime);
+  }
+
+  .scores__comp {
+    flex: 0 0 auto;
+    font-size: 11.5px;
+    color: var(--text-3);
   }
 </style>

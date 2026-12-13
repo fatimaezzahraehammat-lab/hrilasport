@@ -7,7 +7,7 @@ import MatchCard from "../../components/MatchCard.astro";
 import { getMatchesForDate, encodeMatchSlug, collectTeams } from "@shared/fixtures";
 import { competitionBySlug, indexableCompetitions } from "@shared/competitions";
 import { readConfig } from "@shared/config";
-import { dayKeyFor, formatDateLong, formatTime, isLive, tzLabel, pickTitle } from "@shared/format";
+import { dayKeyFor, formatDateLong, formatTime, isLive, matchCountAr, tzLabel, pickTitle } from "@shared/format";
 import { getChannelById } from "@shared/channels";
 import { resolveTz, tzQuery } from "../../lib/page";
 
@@ -47,7 +47,7 @@ const title = pickTitle([
   `مباريات ${comp.nameAr} اليوم بث مباشر — الجدول والقنوات الناقلة والنتائج`,
   `مباريات ${comp.nameAr} اليوم بث مباشر`,
 ]);
-const description = `جدول مباريات ${comp.nameAr} اليوم وغداً ونتائج الأمس: ${allMatches.length > 0 ? `${allMatches.length} مباراة في الأيام القريبة، ` : ""}المواعيد والقنوات الناقلة بث مباشر بتوقيت ${tzLabel(tz)}.`;
+const description = `جدول مباريات ${comp.nameAr} اليوم وغداً ونتائج الأمس: ${allMatches.length > 0 ? `${matchCountAr(allMatches.length)} في الأيام القريبة، ` : ""}المواعيد والقنوات الناقلة بث مباشر بتوقيت ${tzLabel(tz)}.`;
 
 const todayKey = dayKeyFor(0, tz);
 const todayMatches = sections.find((s) => s.dayKey === todayKey)?.matches ?? [];
@@ -74,7 +74,7 @@ const faq: { q: string; a: string }[] = [
     q: `متى تُلعب مباريات ${comp.nameAr} اليوم؟`,
     a:
       todayMatches.length > 0
-        ? `تُلعب اليوم ${todayMatches.length} مباراة في ${comp.nameAr}، وتبدأ أولى المباريات الساعة ${kickoffs[0]} بتوقيت ${tzLabel(tz)}.`
+        ? `تُلعب اليوم ${matchCountAr(todayMatches.length)} في ${comp.nameAr}، وتبدأ أولى المباريات الساعة ${kickoffs[0]} بتوقيت ${tzLabel(tz)}.`
         : `لا توجد مباريات لـ${comp.nameAr} اليوم. يعرض الجدول أعلاه أقرب المباريات القادمة ونتائج الأمس.`,
   },
 ];
@@ -189,9 +189,9 @@ const nextKey = dayKeyFor(1, tz);
       <section class="card prose">
         <p>
           {todayMatches.length > 0
-            ? `جدول مباريات ${comp.nameAr} اليوم يضم ${todayMatches.length} مباراة، وتبدأ أولى المواجهات الساعة ${kickoffs[0]} بتوقيت ${tzLabel(tz)}.`
+            ? `جدول مباريات ${comp.nameAr} اليوم يضم ${matchCountAr(todayMatches.length)}، وتبدأ أولى المواجهات الساعة ${kickoffs[0]} بتوقيت ${tzLabel(tz)}.`
             : `لا توجد مباريات لـ${comp.nameAr} اليوم، ويعرض الجدول أدناه أقرب المواجهات القادمة ونتائج الأمس.`}
-          {liveMatches.length > 0 && ` هناك ${liveMatches.length} مباراة جارية الآن.`}
+          {liveMatches.length > 0 && ` هناك ${matchCountAr(liveMatches.length)} جارية الآن.`}
           {channelNames.length > 0 && ` القنوات الناقلة المتوفرة في الجدول: ${channelNames.slice(0, 3).join("، ")}.`}
         </p>
         <p class="small muted">

@@ -186,6 +186,18 @@ export function isPlayed(status: string): boolean {
 }
 
 /**
+ * Arabic counting for match totals: Arabic changes the noun form with the
+ * number (1 → مباراة واحدة, 2 → مباراتان, 3–10 → مباريات, 11+ → مباراة), and
+ * "7 مباراة" reads as a mistake to a native speaker.
+ */
+export function matchCountAr(n: number): string {
+  if (n === 1) return "مباراة واحدة";
+  if (n === 2) return "مباراتان";
+  if (n >= 3 && n <= 10) return `${n} مباريات`;
+  return `${n} مباراة`;
+}
+
+/**
  * Cut a meta string on a word boundary, keeping at least 60% of the budget.
  * Used as the last resort by the two helpers below.
  */
