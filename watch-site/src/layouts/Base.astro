@@ -144,6 +144,17 @@ if (schema) schemas.push(...(Array.isArray(schema) ? schema : [schema]));
           {cfg.brandNameAr} — منصة مشاهدة مختصرة لمباريات كرة القدم.
           لكل قناة صفحة دائمة يمكن مشاركة رابطها.
         </p>
+        {/*
+          Link back to the schedule site. Match pages already link out to this
+          origin; without the return path, the traffic that arrives here from
+          stream queries never reaches the pages that can rank for fixture
+          queries, and the two origins look unrelated to a crawler.
+        */}
+        <p class="site-foot__links">
+          <a href={cfg.siteUrl.replace(/\/$/, "")}>
+            جدول المباريات والنتائج على {cfg.brandNameAr}
+          </a>
+        </p>
       </div>
     </footer>
   </body>
@@ -170,5 +181,15 @@ if (schema) schemas.push(...(Array.isArray(schema) ? schema : [schema]));
   .site-foot {
     border-top: 1px solid var(--line);
     padding-block: 18px;
+  }
+
+  .site-foot__links {
+    margin-top: 6px;
+  }
+
+  .site-foot__links a {
+    color: var(--lime);
+    text-decoration: underline;
+    text-underline-offset: 3px;
   }
 </style>
