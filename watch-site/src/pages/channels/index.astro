@@ -1,9 +1,17 @@
 ---
 import Base from "../../layouts/Base.astro";
-import { CHANNELS } from "@shared/channels";
+import { CHANNELS, selectRenderableSources } from "@shared/channels";
 import { readConfig } from "@shared/config";
 
 const cfg = readConfig();
+
+/**
+ * A channel with no authorized source is a dead end: the page says so, but a
+ * visitor who clicks it has nothing to watch. Those are rendered as plain text
+ * with an explicit "غير متاح" state instead of a link, and they are left out of
+ * the ItemList so the markup describes what the page actually offers.
+ */
+const playable = CHANNELS.filter((c) => selectRenderableSources(c).length > 0);
 const groups: Record<string, typeof CHANNELS> = {};
 for (const c of CHANNELS) {
   const g = c.group || "streaming";
@@ -19,8 +27,8 @@ const schema = {
   inLanguage: "ar",
   mainEntity: {
     "@type": "ItemList",
-    numberOfItems: CHANNELS.length,
-    itemListElement: CHANNELS.map((c, i) => ({
+    numberOfItems: playable.length,
+    itemListElement: playable.map((c, i) => ({
       "@type": "ListItem",
       position: i + 1,
       url: `${site}/channels/${c.slug}/`,
@@ -55,20 +63,31 @@ const groupLabels: Record<string, string> = {
       <section>
         <h2>{groupLabels[g] ?? g}</h2>
         <ul class="chan-list">
-          {list.map((c) => (
-            <li>
-              <a href={`/channels/${c.slug}/`}>
-                <span>{c.nameAr}</span>
-                <span class="muted small">{c.name}</span>
-              </a>
-            </li>
-          ))}
+          {list.map((c) => {
+            const live = selectRenderableSources(c).length > 0;
+            return (
+              <li>
+                {live ? (
+                  <a href={`/channels/${c.slug}/`}>
+                    <span>{c.nameAr}</span>
+                    <span class="muted small">{c.name}</span>
+                  </a>
+                ) : (
+                  <div class="chan-list__off">
+                    <span>{c.nameAr}</span>
+                    <span class="muted small">{c.name}</span>
+                    <span class="chip small">غير متاح حالياً</span>
+                  </div>
+                )}
+              </li>
+            );
+          })}
         </ul>
       </section>
     ))}
     <p class="small muted">
-      تُحمَّل القنوات المُصرَّفة فقط. أي قناة بدون مصدر مُصرَّف تُظهر حالة غير متاحة
-      بدل مشغّل معطّل.
+      تُحمَّل القنوات المُصرَّفة فقط. القنوات المعلَّمة بـ«غير متاح حالياً» لا تعرض
+      مشغّلاً بدل تشغيل مشغّل معطّل، وتظهر في الدليل تلقائياً عند إضافة مصدر مُصرَّف.
     </p>
   </article>
 </Base>
@@ -77,5 +96,16 @@ const groupLabels: Record<string, string> = {
   .link {
     color: var(--lime);
     font-weight: 600;
+  }
+
+  .chan-list__off {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding: 9px 11px;
+    border: 1px dashed var(--line);
+    border-radius: var(--r-md);
+    color: var(--text-3);
   }
 </style>

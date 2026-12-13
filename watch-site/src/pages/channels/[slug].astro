@@ -2,7 +2,7 @@
 import Base from "../../layouts/Base.astro";
 import WatchPlayer from "../../components/WatchPlayer.astro";
 import { readConfig } from "@shared/config";
-import { getChannelById, getChannelBySlug } from "@shared/channels";
+import { getChannelById, getChannelBySlug, selectRenderableSources } from "@shared/channels";
 import { getDayMatches, encodeMatchSlug } from "@shared/fixtures";
 import { formatTime, DEFAULT_TZ, tzLabel } from "@shared/format";
 
@@ -20,6 +20,16 @@ if (!channel) {
 
 const today = await getDayMatches(0, DEFAULT_TZ);
 const onChannel = today.matches.filter((m) => m.channelId === channel.id).slice(0, 10);
+
+/**
+ * A channel page with no playable source promises "بث مباشر" and delivers
+ * nothing. Match pages were already gated on this; the channel pages were not,
+ * so four dead pages sat in the sitemap and were indexable. They stay reachable
+ * for anyone with the link (and are listed as unavailable), but they are not
+ * offered to search engines as content.
+ */
+const playable = selectRenderableSources(channel).length > 0;
+const noindex = !playable;
 
 const title = `${channel.nameAr} بث مباشر — مباريات اليوم على القناة | ${cfg.brandNameAr}`;
 const description = `مشاهدة قناة ${channel.nameAr} (${channel.name}) بث مباشر، ومباريات اليوم التي تُنقل عليها ضمن مختلف البطولات — ${cfg.brandNameAr}.`;
@@ -47,7 +57,7 @@ const schema = [
 ];
 ---
 
-<Base title={title} description={description} canonicalPath={canonicalPath} schema={schema}>
+<Base title={title} description={description} canonicalPath={canonicalPath} schema={schema} noindex={noindex}>
   <article>
     <nav class="crumbs small muted" aria-label="مسار التنقل">
       <a href="/">مباريات اليوم</a>

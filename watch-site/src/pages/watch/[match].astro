@@ -209,6 +209,16 @@ const schema = schemas.length > 0 ? schemas : undefined;
           <p class="small muted">
             <a class="link" href="/">كل مباريات اليوم</a>
             {channel && <> · <a class="link" href={`/channels/${channel.slug}/`}>صفحة {channel.nameAr}</a></>}
+            {" · "}
+            {/* Crawl path back to the schedule origin: the watch page is the
+                noindex-able twin of the match page, so the match page should
+                receive the link, not the other way round. */}
+            <a
+              class="link"
+              href={`${cfg.siteUrl.replace(/\/$/, "")}/match/${encodeURIComponent(encodeMatchSlug(match))}/`}
+            >
+              النتيجة والتفاصيل الكاملة على {cfg.brandNameAr}
+            </a>
           </p>
         </section>
 

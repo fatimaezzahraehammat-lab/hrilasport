@@ -23,6 +23,10 @@ export const GET: APIRoute = async ({ site }) => {
   entries.push({ loc: `${origin}/channels/`, changefreq: "weekly", priority: "0.6" });
 
   for (const c of CHANNELS) {
+    // Only channels that actually resolve to a player. A channel page with no
+    // source is `noindex` (see channels/[slug].astro); listing it here would
+    // contradict the page and spend crawl budget on a page with nothing to watch.
+    if (selectRenderableSources(c).length === 0) continue;
     entries.push({ loc: `${origin}/channels/${c.slug}/`, changefreq: "daily", priority: "0.7" });
   }
 

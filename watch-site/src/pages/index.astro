@@ -2,7 +2,7 @@
 import Base from "../layouts/Base.astro";
 import { readConfig } from "@shared/config";
 import { getDayMatches, encodeMatchSlug } from "@shared/fixtures";
-import { getChannelById } from "@shared/channels";
+import { getChannelById, selectRenderableSources } from "@shared/channels";
 import { crestSrc } from "@shared/logos";
 import type { Match } from "@shared/types";
 import {
@@ -46,6 +46,13 @@ const description =
   `مشاهدة ${dayLabel(offset)} ${dateTitle} بث مباشر بتوقيت ${tzLabel(DEFAULT_TZ)}: ${sorted.length} مباراة${liveCount ? ` منها ${liveCount} جارية الآن` : ""}.` +
   " موعد كل مباراة، نتيجتها المباشرة، والقناة الناقلة لها، مع رابط مشاهدة لكل لقاء.";
 
+/** A fixture is watchable only when its channel resolves to an authorized source. */
+const sourceGate = (m: Match) => {
+  const ch = getChannelById(m.channelId);
+  return Boolean(ch && selectRenderableSources(ch).length > 0);
+};
+const watchableMatches = sorted.filter(sourceGate);
+
 const schema = {
   "@context": "https://schema.org",
   "@type": "CollectionPage",
@@ -55,8 +62,8 @@ const schema = {
   inLanguage: "ar",
   mainEntity: {
     "@type": "ItemList",
-    numberOfItems: sorted.length,
-    itemListElement: sorted.slice(0, 30).map((m, i) => ({
+    numberOfItems: watchableMatches.length,
+    itemListElement: watchableMatches.slice(0, 30).map((m, i) => ({
       "@type": "ListItem",
       position: i + 1,
       url: `${cfgSite}/watch/${encodeURIComponent(encodeMatchSlug(m))}/`,
@@ -80,11 +87,17 @@ function rows(list: Match[]) {
       m.status === "FINISHED" && scored && (m.score.home ?? 0) > (m.score.away ?? 0);
     const awayWin =
       m.status === "FINISHED" && scored && (m.score.away ?? 0) > (m.score.home ?? 0);
-    return { m, channelName, live, scored, homeWin, awayWin };
+    // Same gate the match page and the sitemap use: a fixture without an
+    // authorized source has nothing to watch, so it is shown as a row of
+    // information rather than a link that lands on "المشغّل غير متاح".
+    const playable = Boolean(channel && selectRenderableSources(channel).length > 0);
+    return { m, channelName, live, scored, homeWin, awayWin, playable };
   });
 }
 
 const items = rows(sorted);
+const watchable = items.filter((x) => x.playable);
+const unwatchable = items.length - watchable.length;
 ---
 
 <Base title={title} description={description} canonicalPath="/" schema={schema}>
@@ -122,9 +135,14 @@ const items = rows(sorted);
       </div>
     ) : (
       <ul class="fx-list">
-        {items.map(({ m, channelName, live, scored, homeWin, awayWin }) => (
+        {items.map(({ m, channelName, live, scored, homeWin, awayWin, playable }) => {
+          const Tag = playable ? "a" : "div";
+          return (
           <li>
-            <a class:list={["fx", { "fx--live": live }]} href={`/watch/${encodeMatchSlug(m)}/`}>
+            <Tag
+              class:list={["fx", { "fx--live": live, "fx--off": !playable }]}
+              href={playable ? `/watch/${encodeMatchSlug(m)}/` : undefined}
+            >
               <span class="fx__team fx__team--home">
                 <span class="fx__name" class:list={{ "fx__name--win": homeWin }}>
                   {m.home.nameAr}
@@ -184,16 +202,19 @@ const items = rows(sorted);
               <span class="fx__meta">
                 <span class="fx__comp">{m.competition.nameAr}</span>
                 <span class="fx__chan">{channelName ?? "القناة غير معلنة"}</span>
-                <span class="fx__go">مشاهدة</span>
+                <span class="fx__go">{playable ? "مشاهدة" : "غير متاح"}</span>
               </span>
-            </a>
+            </Tag>
           </li>
-        ))}
+          );
+        })}
       </ul>
     )}
 
     <p class="small muted">
-      اضغط على أي مباراة لفتح صفحة المشاهدة. <a class="link" href="/channels/">كل القنوات</a>
+      اضغط على أي مباراة متاحة لفتح صفحة المشاهدة.
+      {unwatchable > 0 && `${unwatchable} مباراة بدون مشغّل مُصرَّف تظهر كمعلومات فقط.`}
+      {" "}<a class="link" href="/channels/">كل القنوات</a>
     </p>
 
     <section class="card intro" aria-labelledby="intro-h">
@@ -400,6 +421,18 @@ const items = rows(sorted);
     color: var(--lime);
     font-weight: 700;
     font-size: 12px;
+  }
+
+  .fx--off {
+    opacity: 0.72;
+    border-style: dashed;
+  }
+
+  .fx--off .fx__go {
+    background: transparent;
+    color: var(--text-3);
+    border: 1px solid var(--line);
+    font-weight: 600;
   }
 
   .stale-note {
