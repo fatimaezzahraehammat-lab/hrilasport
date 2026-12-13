@@ -10,28 +10,31 @@ assumption.
 
 ## 1. Where the site actually stands
 
-Measured on `hrilasport.pages.dev` / `hrilasport-watch.pages.dev`, 11 Dec 2026:
+Measured on `hrilasport.pages.dev` / `hrilasport-watch.pages.dev`, 13 Dec 2026:
 
 | Thing | State |
 | --- | --- |
-| Indexable pages (main) | 165 URLs in the sitemap: day hubs, 35 competitions, ~96 teams, 71 match pages, 48 h2h pairs, `/results/`, `/how-to-watch/` (varies daily) |
-| Indexable pages (watch) | 13 channel hubs + the matches with a playable source (39 URLs at last check) |
+| Indexable pages (main) | 270 URLs in the sitemap: day hubs, 35 competitions, 113 teams, 56 match pages, 56 h2h pairs, `/results/`, `/how-to-watch/`, static pages (varies daily) |
+| Indexable pages (watch) | 49 URLs: 12 playable channel pages, the hubs, and the matches with an authorized source |
 | Rendering | SSR on Cloudflare Workers, so fixtures are live, not baked at build |
-| Titles / descriptions | Unique per page, Arabic, date and team specific |
-| Canonical | Every page, absolute `pages.dev` URL |
-| Structured data | Organization, WebSite + SearchAction, CollectionPage/ItemList, SportsEvent, BreadcrumbList, SportsTeam |
-| Sitemaps | Both origins, bounded to the 3-day source window |
-| IndexNow | Pinged on every deploy (Bing, Yandex, Seznam, Naver) |
+| Titles / descriptions | Unique per page (0 duplicate titles across both origins, 0 over 70 / 158 chars), Arabic, date and team specific |
+| Thin pages | 0 on the main site below 120 words; weakest family average is 202 (h2h), team pages average 219, match 277 |
+| Canonical | Every page, absolute `pages.dev` URL, self-referencing |
+| Structured data | Organization, WebSite + SearchAction, CollectionPage/ItemList, SportsEvent, BroadcastService, BreadcrumbList, SportsTeam, FAQPage — all valid JSON |
+| Orphan pages | 0; every sitemap URL is reachable from `/` in at most 3 clicks |
+| Sitemaps | Both origins, bounded to the 3-day source window; main carries per-entry `lastmod`, watch omits it (see §3) |
+| IndexNow | Pinged on every deploy (Bing, Yandex, Seznam, Naver); key file serves 200 |
 | robots.txt | Allows crawl, disallows `/search/`, `/404/`, `/crest` |
-| Core Web Vitals | Earlier Lighthouse run: 1.0 on all audited pages; needs re-running after each release |
+| TTFB (edge, warm) | 84–131 ms measured from a remote client |
+| Core Web Vitals | Earlier Lighthouse run: 1.0 on all audited pages; not re-run since the December changes |
 | Analytics | **None configured** (beacon ready, waiting on a token) |
 | Search Console | **Not verified** (meta tag ready, waiting on a token) |
 | Custom domain | **None — both sites are on `pages.dev`** |
 
 The honest summary: the technical foundation is solid and better than most
 competitors, but the site is on a shared `pages.dev` subdomain, has no
-measurement, and has very little content depth. Those three things decide
-whether it ranks, not the markup.
+measurement, and has little content depth beyond one week of fixtures. Those
+three things decide whether it ranks, not the markup.
 
 ---
 
@@ -44,19 +47,20 @@ whether it ranks, not the markup.
 2. **Search Console + Bing Webmaster.** Without them there is no index status,
    no query data, no way to know whether any of this works. It takes ten
    minutes to set up and it is free.
-3. **Content depth.** Right now every page is a table of fixtures. Competitors
-   that hold the top spots have years of pages, team pages with history, and
-   articles. One week cannot manufacture that.
-4. **Unique per-match social image.** Sharing a fixture to WhatsApp/Telegram
-   (how this niche actually spreads) shows a generic `og-default.png`. A
-   generated card with team names and the score would raise click-through.
-5. **Editorial pages.** No "how to watch", no league guides, no "what channel
-   is X on" explainers — the queries people type before they know a fixture.
-6. **Internal linking depth.** Match → team → competition → day is there, but
-   there is no archive ("results yesterday", "last 7 days") because the source
-   only publishes three days.
-7. **Durable content.** All value is time-decayed: a match URL is only useful
-   for a few hours. Nothing accumulates authority.
+3. **Content depth over time.** Team pages are now 219 words on average (they
+   were 73) and h2h 202, but all of it is drawn from a three-day window.
+   Competitors that hold the top spots have seasons of pages and articles. That
+   is a calendar problem, not a sprint problem.
+4. **Unique per-match social image as PNG.** A per-fixture SVG card ships; a
+   raster card needs a bundled rasteriser and an Arabic font on the Worker.
+5. **Editorial pages.** `/how-to-watch/` exists; league guides exist only for
+   the Saudi league and stay `noindex` while the source publishes no Saudi
+   fixtures. More guides are possible but each one must be data-backed.
+6. **Internal linking depth.** Match → team → competition → day is there, and
+   the crawl graph is clean (0 orphans, depth ≤ 3), but there is no multi-week
+   archive because the source only publishes three days.
+7. **Durable content.** Most value is time-decayed: a match URL is useful for a
+   few hours. Team, competition and h2h URLs are the accumulating part.
 
 ---
 
@@ -101,6 +105,38 @@ whether it ranks, not the markup.
 - **No internal strings on screen.** A failed day used to print the raw library
   error ("retry backing off") in an Arabic banner. The reason now goes to the
   Worker log and the page shows a calm Arabic message.
+
+### 13 December — content depth pass (measured before and after)
+
+An audit of every sitemap URL found the weakness was not markup but depth, and
+it was concentrated in two families. Both were fixed by publishing facts the
+source already had, never by generating filler:
+
+| Family | Before | After | What was added |
+| --- | --- | --- | --- |
+| Team pages (113) | 73 words avg, 112 thin | 219 avg, 0 thin | facts card, full fixture table with channel/venue/score, FAQ with markup |
+| h2h pages (56) | 138 avg, 4 thin | 202 avg, 0 thin | form comparison table, head-to-head record, FAQ with markup |
+| Watch channel pages (12) | 78–112 words | 246–415 words | 3-day fixture list, intro, sibling channels, FAQ with markup |
+
+Other fixes in the same pass:
+
+- **Titles stopped losing the competition.** A 70-char cut removed everything
+  after the dash, so long team pairings published "إبسويتش تاون ضد نيوكاسل
+  يونايتد 0-3" — no competition, no brand. Titles are now a priority ladder
+  (`pickTitle`): brand goes first, competition survives.
+- **18 duplicate title pairs removed.** Match and matchup pages converged on the
+  same fallback title; the matchup page now owns the record angle.
+- **Dead watch pages stopped being offered.** Four channel pages had no source
+  but sat in the sitemap and were indexable; they are now `noindex, follow` and
+  excluded, the channels hub shows them as unavailable instead of linking them,
+  and the watch homepage renders unplayable fixtures as information rows.
+- **Both origins link to each other in both directions**, so the traffic that
+  arrives from stream queries has a path to the pages that can rank for fixture
+  queries.
+- **Watch sitemap no longer stamps `now` on every URL**; `lastmod` is omitted
+  there rather than faked.
+- **Static pages and day pages got breadcrumbs**, so every family now carries a
+  trail.
 
 
 ---
