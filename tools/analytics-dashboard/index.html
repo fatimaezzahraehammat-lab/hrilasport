@@ -133,7 +133,7 @@
     <p class="meta" style="margin:10px 0 0">
       The local server normally supplies the token itself (.token file / CF_API_TOKEN env).
       Paste a token here only to override it. It is kept in this browser's localStorage and sent to the local server only.
-      Account and Site tag for iptvn.site are pre-filled.
+      Account ID is pre-filled. Site tag is an optional filter — leave it blank to count all sites/hosts in the account (correct for iptvn.site, whose zone records visits under its own auto-created tag).
     </p>
     <div class="fields">
       <label>Cloudflare API token (optional override)
@@ -142,8 +142,8 @@
       <label>Account ID
         <input id="inAccount" type="text" autocomplete="off">
       </label>
-      <label>Web Analytics site tag
-        <input id="inTag" type="text" autocomplete="off">
+      <label>Web Analytics site tag filter (optional, blank = all sites)
+        <input id="inTag" type="text" autocomplete="off" placeholder="leave blank for all sites">
       </label>
     </div>
     <div class="row" style="margin-top:12px">
@@ -164,7 +164,12 @@
 const $ = (id) => document.getElementById(id);
 const DEFAULTS = {
   account: "e9d1417896c9c660593b6990b8b664fb",
-  tag: "bd4d2a9b13674bffbd50b2e03f048698",
+  // No siteTag filter by default: iptvn.site is a proxied Cloudflare zone, so
+  // its RUM data is stored under the zone's auto-created site tag, not the
+  // manually created one embedded in the page beacon. Filtering by a single
+  // tag showed zero rows while visits were being counted under another tag.
+  // Leave blank = account-wide (all tags/hosts). Set only to filter to one.
+  tag: "",
 };
 const API_URL = location.protocol === "file:"
   ? "http://127.0.0.1:8787/api/graphql"
@@ -172,7 +177,8 @@ const API_URL = location.protocol === "file:"
 
 const cfg = {
   account: localStorage.getItem("iptvn_cf_account") || DEFAULTS.account,
-  tag: localStorage.getItem("iptvn_cf_tag") || DEFAULTS.tag,
+  // Migrate away from the old wrong default tag saved in some browsers.
+  tag: (() => { const t = localStorage.getItem("iptvn_cf_tag") || ""; return t === "bd4d2a9b13674bffbd50b2e03f048698" ? "" : t; })(),
   token: localStorage.getItem("iptvn_cf_token") || "",
   range: "7d",
 };
@@ -188,7 +194,8 @@ const fmt = (n) => Number(n || 0).toLocaleString("en-US");
 const safeDecode = (s) => { try { return decodeURIComponent(String(s)); } catch { return String(s); } };
 
 function queryFor(dims, limit, fromIso, toIso) {
-  return `query { viewer { accounts(filter:{accountTag:"${cfg.account}"}) { rumPageloadEventsAdaptiveGroups(limit:${limit}, filter:{siteTag:"${cfg.tag}", datetime_geq:"${fromIso}", datetime_leq:"${toIso}"}, orderBy:[count_DESC]) { count sum { visits } dimensions { ${dims} } } } } }`;
+  const tagFilter = cfg.tag ? `siteTag:"${cfg.tag}", ` : "";
+  return `query { viewer { accounts(filter:{accountTag:"${cfg.account}"}) { rumPageloadEventsAdaptiveGroups(limit:${limit}, filter:{${tagFilter}datetime_geq:"${fromIso}", datetime_leq:"${toIso}"}, orderBy:[count_DESC]) { count sum { visits } dimensions { ${dims} } } } } }`;
 }
 
 async function gql(query) {
@@ -218,7 +225,7 @@ async function loadAll() {
   const toIso = to.toISOString();
   try {
     const [totals, byTime, byPath, byRef, byCountry, byDevice, byHost] = await Promise.all([
-      gql(queryFor("siteTag", 1, fromIso, toIso)),
+      gql(queryFor("siteTag", 10, fromIso, toIso)),
       gql(queryFor(range.timeDim, 1000, fromIso, toIso)),
       gql(queryFor("requestPath requestHost", 500, fromIso, toIso)),
       gql(queryFor("refererHost", 100, fromIso, toIso)),
@@ -255,7 +262,7 @@ function render(data) {
   $("kpiTopCountry").textContent = byCountry.length
     ? "top country: " + (byCountry[0].dimensions.countryName || "?")
     : "top country: –";
-  $("tagEcho").textContent = cfg.tag;
+  $("tagEcho").textContent = cfg.tag || "all sites in account (no tag filter)";
 
   renderChart(byTime, from, to);
   renderTable($("topPages"), byPath, (r) => r.dimensions.requestPath || "/", 10, totalViews, true);
@@ -337,7 +344,7 @@ function renderChart(rows, from, to) {
 $("inAccount").value = cfg.account;
 $("inTag").value = cfg.tag;
 $("inToken").placeholder = cfg.token ? "•••••••• (saved in this browser)" : "cfat_… or empty = use server token";
-$("tagEcho").textContent = cfg.tag;
+$("tagEcho").textContent = cfg.tag || "all sites in account (no tag filter)";
 
 $("rangeTabs").addEventListener("click", (e) => {
   const btn = e.target.closest("button[data-range]");
