@@ -1,0 +1,461 @@
+---
+import Base from "../../layouts/Base.astro";
+import Header from "../../components/Header.astro";
+import Footer from "../../components/Footer.astro";
+import { getMatchesForDate, encodeMatchSlug } from "@shared/fixtures";
+import { readConfig } from "@shared/config";
+import { getChannelById } from "@shared/channels";
+import { dayKeyFor, formatTime, tzLabel, isLive, statusLabel } from "@shared/format";
+import { resolveTz } from "../../lib/page";
+import type { Match } from "@shared/types";
+
+/**
+ * Broadcasters hub.
+ *
+ * "القنوات الناقلة" is a query people type before they know a fixture, and the
+ * schedule site had no page for it: only the watch origin did, and that page is
+ * about watching, not about which channel carries what. This page answers it
+ * from the published fixtures — every channel listed here is one the source
+ * actually attached to a fixture today.
+ *
+ * Complements, does not duplicate: this origin links to the watch page of each
+ * channel, which is where the player lives.
+ */
+
+const cfg = readConfig();
+const tz = resolveTz(Astro.url);
+const today = await getMatchesForDate(dayKeyFor(0, tz), tz);
+
+/** Group today's fixtures by the channel the source published for them. */
+type Group = {
+  id: string;
+  nameAr: string;
+  nameEn: string | null;
+  slug: string | null;
+  matches: Match[];
+};
+
+const groups = new Map<string, Group>();
+const unknown: Match[] = [];
+
+for (const m of today.matches) {
+  const ch = m.channelId ? getChannelById(m.channelId) : undefined;
+  if (!ch) {
+    unknown.push(m);
+    continue;
+  }
+  const existing = groups.get(ch.id);
+  if (existing) existing.matches.push(m);
+  else
+    groups.set(ch.id, {
+      id: ch.id,
+      nameAr: ch.nameAr,
+      nameEn: ch.name ?? null,
+      slug: ch.slug ?? null,
+      matches: [m],
+    });
+}
+
+const list = [...groups.values()].sort((a, b) => b.matches.length - a.matches.length);
+const totalFixtures = today.matches.length;
+const liveCount = today.matches.filter((m) => isLive(m.status)).length;
+
+const title = `القنوات الناقلة لمباريات اليوم — جدول القنوات والمباريات | ${cfg.brandNameAr}`;
+const description = `أي قناة تنقل مباريات اليوم؟ ${list.length} قناة ناقلة في الجدول الحالي تغطي ${totalFixtures} مباراة${
+  liveCount > 0 ? `، منها ${liveCount} جارية الآن` : ""
+}. لكل قناة مبارياتها ومواعيدها بتوقيت ${tzLabel(tz)}.`;
+
+const site = cfg.siteUrl.replace(/\/$/, "");
+const canonicalPath = "/channels/";
+
+const faq: { q: string; a: string }[] = [];
+
+if (list.length > 0) {
+  faq.push({
+    q: "على أي قناة تُنقل مباريات اليوم؟",
+    a: `بحسب الجدول المنشور حالياً تُوزَّع مباريات اليوم على ${list.length} قناة: ${list
+      .slice(0, 6)
+      .map((g) => g.nameAr)
+      .join("، ")}${list.length > 6 ? " وغيرها" : ""}. تُذكر القناة في كل مباراة على حدة، وقد تختلف من مباراة لأخرى.`,
+  });
+  const busiest = list[0];
+  faq.push({
+    q: `أي قناة تنقل أكبر عدد من مباريات اليوم؟`,
+    a: `${busiest.nameAr} بنقل ${busiest.matches.length} مباراة من أصل ${totalFixtures} مباراة في الجدول الحالي.`,
+  });
+}
+
+if (unknown.length > 0) {
+  faq.push({
+    q: "هل كل مباريات اليوم لها قناة معلنة؟",
+    a: `لا. ${unknown.length} مباراة في الجدول الحالي لم يُعلن ناقلها بعد، وتظهر بدون قناة حتى تُنشر. لا نخمّن القناة الناقلة لأي مباراة.`,
+  });
+}
+
+faq.push({
+  q: "كيف أعرف القناة الناقلة لمباراة معينة؟",
+  a: `افتح صفحة المباراة: القناة مكتوبة تحت الموعد مباشرة، وإن لم تُعلن بعد تظهر الصفحة بدون قناة بدل تخمينها. ويمكنك أيضاً البحث بالبطولة من صفحة البطولات.`,
+});
+
+faq.push({
+  q: "هل يستضيف الموقع البث؟",
+  a: `لا. الموقع يعرض جدول المباريات والقنوات الناقلة فقط. صفحات المشاهدة في الموقع الشقيق تعرض المشغّل الرسمي للقناة عند توفره.`,
+});
+
+const faqSchema = {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  mainEntity: faq.map((f) => ({
+    "@type": "Question",
+    name: f.q,
+    acceptedAnswer: { "@type": "Answer", text: f.a },
+  })),
+};
+
+const schema = [
+  {
+    "@context": "https://schema.org",
+    "@type": "CollectionPage",
+    name: "القنوات الناقلة لمباريات اليوم",
+    description,
+    url: site + canonicalPath,
+    inLanguage: "ar",
+    mainEntity: {
+      "@type": "ItemList",
+      numberOfItems: list.length,
+      itemListElement: list.map((g, i) => ({
+        "@type": "ListItem",
+        position: i + 1,
+        item: {
+          "@type": "BroadcastService",
+          name: g.nameAr,
+          ...(g.nameEn ? { alternateName: g.nameEn } : {}),
+        },
+      })),
+    },
+  },
+  {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "الرئيسية", item: site + "/" },
+      { "@type": "ListItem", position: 2, name: "القنوات الناقلة", item: site + canonicalPath },
+    ],
+  },
+  faqSchema,
+];
+
+Astro.response.headers.set(
+  "cache-control",
+  "public, max-age=0, s-maxage=45, stale-while-revalidate=240",
+);
+
+const watchBase = cfg.watchUrl.replace(/\/$/, "");
+---
+
+<Base title={title} description={description} canonicalPath={canonicalPath} schema={schema}>
+  <Header />
+  <main class="main" id="main">
+    <div class="wrap stack">
+      <nav class="crumbs" aria-label="مسار التنقل">
+        <a href="/">الرئيسية</a>
+        <span aria-hidden="true">/</span>
+        <span>القنوات الناقلة</span>
+      </nav>
+
+      <section class="card hero">
+        <h1>القنوات الناقلة لمباريات اليوم</h1>
+        <p class="hero__sub">
+          {list.length} قناة ناقلة · {totalFixtures} مباراة في الجدول الحالي
+          {liveCount > 0 ? ` · ${liveCount} جارية الآن` : ""} · بتوقيت {tzLabel(tz)}
+        </p>
+      </section>
+
+      {list.length === 0 ? (
+        <div class="empty">
+          <p>لم يُعلن ناقل مباريات اليوم بعد. تُحدَّث الصفحة تلقائياً عند نشرها.</p>
+        </div>
+      ) : (
+        <div class="chans">
+          {list.map((g) => (
+            <section class="card chan" aria-labelledby={`ch-${g.slug ?? g.id}`}>
+              <div class="chan__head">
+                <h2 id={`ch-${g.slug ?? g.id}`}>
+                  {g.nameAr}
+                  <span class="chip num">{g.matches.length}</span>
+                </h2>
+                {g.slug && (
+                  <a class="small muted" href={`${watchBase}/channels/${g.slug}/`}>
+                    مشاهدة القناة
+                  </a>
+                )}
+              </div>
+              {g.nameEn && <p class="tiny muted chan__en">{g.nameEn}</p>}
+              <ul class="chan__list">
+                {g.matches.map((m) => (
+                  <li>
+                    <a href={`/match/${encodeURIComponent(encodeMatchSlug(m))}/`}>
+                      <span class="chan__teams">
+                        {m.home.nameAr} — {m.away.nameAr}
+                      </span>
+                      <span class="chan__meta tiny muted">
+                        {m.competition.nameAr} ·{" "}
+                        <span class="num">{formatTime(m.utcDate, tz)}</span>
+                        {isLive(m.status) ? ` · ${statusLabel(m.status, m.minute)}` : ""}
+                      </span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
+      )}
+
+      {unknown.length > 0 && (
+        <section class="card" aria-labelledby="unk-h">
+          <h2 id="unk-h" class="unk__head">
+            مباريات بدون قناة معلنة
+            <span class="chip num">{unknown.length}</span>
+          </h2>
+          <ul class="chan__list">
+            {unknown.map((m) => (
+              <li>
+                <a href={`/match/${encodeURIComponent(encodeMatchSlug(m))}/`}>
+                  <span class="chan__teams">{m.home.nameAr} — {m.away.nameAr}</span>
+                  <span class="chan__meta tiny muted">
+                    {m.competition.nameAr} · <span class="num">{formatTime(m.utcDate, tz)}</span>
+                  </span>
+                </a>
+              </li>
+            ))}
+          </ul>
+          <p class="tiny muted unk__note">
+            تُنشر هذه المباريات بدون قناة حتى يعلنها المصدر. لا نخمّن الناقل.
+          </p>
+        </section>
+      )}
+
+      <section class="card prose" aria-labelledby="about-h">
+        <h2 id="about-h">كيف تقرأ هذه الصفحة</h2>
+        <p>
+          كل قناة هنا مأخوذة من بيانات المباريات نفسها: القناة التي نشرها المصدر
+          لكل مباراة اليوم. لذلك تتغيّر القائمة يومياً وتتقلّص أو تتوسّع بحسب
+          الجدول، وليست قائمة ثابتة أُعدّت مرة واحدة.
+        </p>
+        <p>
+          المباراة التي لم يُعلن ناقلها لا تُنسب إلى قناة، وتظهر في قسم منفصل.
+          ولمعرفة موعد أي مباراة بالتفصيل، أوضح طريق هو صفحة المباراة نفسها أو{" "}
+          <a href={`/matches/${dayKeyFor(0, tz)}/`}>جدول مباريات اليوم</a>.
+        </p>
+      </section>
+
+      <section class="card prose" aria-labelledby="faq-h">
+        <h2 id="faq-h">أسئلة شائعة عن القنوات الناقلة</h2>
+        {faq.map((f) => (
+          <details class="faq">
+            <summary>{f.q}</summary>
+            <p>{f.a}</p>
+          </details>
+        ))}
+      </section>
+
+      <section class="card links" aria-labelledby="more-h">
+        <h2 id="more-h">صفحات ذات صلة</h2>
+        <ul>
+          <li><a href="/matches/today/">جدول مباريات اليوم كاملاً</a></li>
+          <li><a href="/results/">نتائج الأمس واليوم</a></li>
+          <li><a href="/competitions/">البطولات والمسابقات</a></li>
+          <li><a href="/how-to-watch/">كيف تشاهد مباريات اليوم</a></li>
+          <li><a href={`${watchBase}/channels/`}>دليل القنوات الرياضية</a></li>
+        </ul>
+      </section>
+    </div>
+  </main>
+  <Footer />
+</Base>
+
+<style>
+  .crumbs {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 12.5px;
+    color: var(--text-3);
+  }
+  .crumbs a:hover {
+    color: var(--lime);
+  }
+
+  .hero {
+    padding: 22px 20px;
+  }
+  .hero h1 {
+    font-size: clamp(1.2rem, 1rem + 1vw, 1.7rem);
+    margin-bottom: 8px;
+  }
+  .hero__sub {
+    margin: 0;
+    font-size: 13px;
+    color: var(--text-2);
+  }
+
+  .empty {
+    padding: 34px 18px;
+    text-align: center;
+    background: var(--ink-700);
+    border: 1px dashed var(--line-strong);
+    border-radius: var(--r-lg);
+    color: var(--text-2);
+  }
+
+  .chans {
+    display: grid;
+    gap: 10px;
+  }
+
+  .chan {
+    padding: 16px 18px;
+  }
+
+  .chan__head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .chan__head h2 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 15px;
+    font-weight: 700;
+    margin: 0;
+  }
+
+  .chan__head a {
+    color: var(--lime);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .chan__en {
+    margin: 3px 0 10px;
+  }
+
+  .chan__list {
+    display: grid;
+    gap: 4px;
+    margin-top: 8px;
+  }
+
+  .chan__list a {
+    display: grid;
+    gap: 2px;
+    padding: 8px 10px;
+    border-radius: var(--r-md);
+    background: var(--ink-700);
+    border: 1px solid transparent;
+  }
+
+  .chan__list a:hover {
+    border-color: var(--line-strong);
+    background: var(--ink-600);
+  }
+
+  .chan__teams {
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--text-1);
+  }
+
+  .chan__meta {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .chip {
+    padding: 1px 8px;
+    border-radius: 999px;
+    background: var(--ink-700);
+    border: 1px solid var(--line);
+    color: var(--text-2);
+    font-size: 11px;
+    font-weight: 600;
+  }
+
+  .unk__head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 15px;
+    margin: 0 0 4px;
+  }
+
+  .unk__note {
+    margin: 10px 0 0;
+    line-height: 1.7;
+  }
+
+  .prose {
+    padding: 20px;
+  }
+  .prose h2 {
+    font-size: 1.05rem;
+    margin-bottom: 10px;
+  }
+  .prose p {
+    color: var(--text-2);
+    font-size: 14px;
+    line-height: 1.8;
+    margin-bottom: 0.8em;
+  }
+  .prose p:last-child {
+    margin-bottom: 0;
+  }
+  .prose a {
+    color: var(--lime);
+  }
+
+  .faq {
+    border-bottom: 1px solid var(--line);
+    padding: 9px 0;
+  }
+  .faq:last-of-type {
+    border-bottom: 0;
+    padding-bottom: 0;
+  }
+  .faq summary {
+    cursor: pointer;
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--text-1);
+    line-height: 1.6;
+  }
+  .faq p {
+    margin: 7px 0 0;
+    font-size: 13px;
+  }
+
+  .links {
+    padding: 20px;
+  }
+  .links h2 {
+    font-size: 1.05rem;
+    margin-bottom: 10px;
+  }
+  .links ul {
+    display: grid;
+    gap: 8px;
+  }
+  .links a {
+    font-size: 13.5px;
+    color: var(--text-2);
+  }
+  .links a:hover {
+    color: var(--lime);
+  }
+</style>

@@ -142,6 +142,8 @@ export const GET: APIRoute = async () => {
   // Results hub changes daily (it shows yesterday+today), so it carries
   // today's stamp like the other day-scoped entries above.
   entries.push({ loc: `${site}/results/`, changefreq: "daily", priority: "0.7", lastmod: dayStamp(today) });
+  // Broadcasters hub: derived from today's fixtures, so it changes daily.
+  entries.push({ loc: `${site}/channels/`, changefreq: "daily", priority: "0.7", lastmod: dayStamp(today) });
   // The Saudi channels guide is data-driven: only submitted while the
   // source actually publishes Saudi fixtures (the page is noindex otherwise).
   if (hasSaudiLeague) {
