@@ -3,6 +3,7 @@ import Base from "../../layouts/Base.astro";
 import Header from "../../components/Header.astro";
 import Footer from "../../components/Footer.astro";
 import { getDayMatches, collectTeams } from "@shared/fixtures";
+import { competitionBySlug, competitionTier } from "@shared/competitions";
 import { crestSrc } from "@shared/logos";
 import { readConfig } from "@shared/config";
 import { tzLabel } from "@shared/format";
@@ -14,12 +15,23 @@ const tz = resolveTz(Astro.url);
 const days = await Promise.all([-1, 0, 1].map((o) => getDayMatches(o as -1 | 0 | 1, tz)));
 const teams = collectTeams(days.flatMap((d) => d.matches));
 
-const byComp = new Map<string, { nameAr: string; teams: typeof teams }>();
+/** Teams grouped by their competition, so the hub also links the league pages. */
+const byComp = new Map<string, { slug: string; nameAr: string; tier: number; teams: typeof teams }>();
 for (const t of teams) {
   const key = t.competitionSlug;
-  if (!byComp.has(key)) byComp.set(key, { nameAr: t.competitionSlug, teams: [] });
+  if (!byComp.has(key)) {
+    byComp.set(key, {
+      slug: key,
+      nameAr: competitionBySlug(key)?.nameAr ?? key,
+      tier: competitionTier(key),
+      teams: [],
+    });
+  }
   byComp.get(key)!.teams.push(t);
 }
+const compGroups = [...byComp.values()].sort(
+  (a, b) => a.tier - b.tier || b.teams.length - a.teams.length,
+);
 
 Astro.response.headers.set(
   "cache-control",
@@ -28,37 +40,72 @@ Astro.response.headers.set(
 
 const title = `الفرق — مباريات ونتائج الفرق العربية والأوروبية | ${cfg.brandNameAr}`;
 const description = `تصفّح ${teams.length} فريقاً تظهر مبارياتهم خلال الأيام القريبة، بتوقيت ${tzLabel(tz)}، مع روابط مباشرة لجدول كل فريق.`;
+
+const site = cfg.siteUrl.replace(/\/$/, "");
+const breadcrumbs = {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  itemListElement: [
+    { "@type": "ListItem", position: 1, name: "الرئيسية", item: site + "/" },
+    { "@type": "ListItem", position: 2, name: "الفرق", item: site + "/teams/" },
+  ],
+};
 ---
 
-<Base title={title} description={description} canonicalPath="/teams/">
+<Base title={title} description={description} canonicalPath="/teams/" schema={[breadcrumbs]}>
   <Header />
   <main class="main" id="main">
     <div class="wrap stack">
+      <nav class="crumbs" aria-label="مسار التنقل">
+        <a href="/">الرئيسية</a>
+        <span aria-hidden="true">/</span>
+        <span aria-current="page">الفرق</span>
+      </nav>
+
       <div class="head">
         <h1>الفرق</h1>
         <p class="muted small">الفرق التي لديها مباريات خلال الأيام القريبة.</p>
       </div>
 
+      <section class="card prose">
+        <p>
+          كل فريق يظهر في جدول هذه الأيام له صفحة خاصة تجمع مبارياته ونتائجه
+          خلال النافذة المنشورة، ومواجهاته السابقة، وحالة آخر مبارياته.
+          الفرق مرتّبة هنا حسب البطولة، ويمكنك الانتقال من اسم البطولة إلى
+          جدولها الكامل.
+        </p>
+        <p class="small muted">
+          <a href="/matches/today/">مباريات اليوم</a> ·
+          <a href="/competitions/">كل البطولات</a> ·
+          <a href="/channels/">القنوات الناقلة</a>
+        </p>
+      </section>
+
       {teams.length === 0 ? (
         <div class="empty"><p>لا توجد فرق لعرضها حالياً.</p></div>
       ) : (
-        <section aria-labelledby="all-teams">
-          <div class="section-head">
-            <h2 id="all-teams">{teams.length} فريق</h2>
-          </div>
-          <ul class="grid">
-            {teams.map((t) => (
-              <li>
-                <a class="team" href={`/teams/${t.slug}/`}>
-                  <span class="team__crest" aria-hidden="true">
-                    {t.crest ? <img src={crestSrc(t.crest)} alt={`${t.nameAr} — شعار الفريق`} width="26" height="26" loading="lazy" /> : t.nameAr.slice(0, 1)}
-                  </span>
-                  <span class="team__name">{t.nameAr}</span>
-                </a>
-              </li>
-            ))}
-          </ul>
-        </section>
+        compGroups.map((g) => (
+          <section aria-labelledby={`t-${g.slug}`}>
+            <div class="section-head">
+              <h2 id={`t-${g.slug}`}>
+                <a href={`/competitions/${g.slug}/`}>{g.nameAr}</a>
+              </h2>
+              <span class="chip num">{g.teams.length} فريق</span>
+            </div>
+            <ul class="grid">
+              {g.teams.map((t) => (
+                <li>
+                  <a class="team" href={`/teams/${t.slug}/`}>
+                    <span class="team__crest" aria-hidden="true">
+                      {t.crest ? <img src={crestSrc(t.crest)} alt={`${t.nameAr} — شعار الفريق`} width="26" height="26" loading="lazy" /> : t.nameAr.slice(0, 1)}
+                    </span>
+                    <span class="team__name">{t.nameAr}</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))
       )}
     </div>
   </main>
@@ -66,6 +113,18 @@ const description = `تصفّح ${teams.length} فريقاً تظهر مباري
 </Base>
 
 <style>
+  .crumbs {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 12.5px;
+    color: var(--text-3);
+  }
+
+  .crumbs a:hover {
+    color: var(--lime);
+  }
+
   .head {
     display: flex;
     align-items: baseline;

@@ -23,16 +23,64 @@ Astro.response.headers.set(
 
 const title = `البطولات والمسابقات — جدول المباريات | ${cfg.brandNameAr}`;
 const description = `تصفّح البطولات المتاحة على ${cfg.brandNameAr}: ${comps.slice(0, 6).map((c) => c.nameAr).join("، ")} وغيرها، مع جدول المباريات والنتائج.`;
+
+const site = cfg.siteUrl.replace(/\/$/, "");
+const breadcrumbs = {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  itemListElement: [
+    { "@type": "ListItem", position: 1, name: "الرئيسية", item: site + "/" },
+    { "@type": "ListItem", position: 2, name: "البطولات", item: site + "/competitions/" },
+  ],
+};
+const schema = {
+  "@context": "https://schema.org",
+  "@type": "CollectionPage",
+  name: title,
+  description,
+  url: site + "/competitions/",
+  inLanguage: "ar",
+  mainEntity: {
+    "@type": "ItemList",
+    numberOfItems: comps.length,
+    itemListElement: comps.slice(0, 60).map((c, i) => ({
+      "@type": "ListItem",
+      position: i + 1,
+      url: `${site}/competitions/${c.slug}/`,
+      name: c.nameAr,
+    })),
+  },
+};
 ---
 
-<Base title={title} description={description} canonicalPath="/competitions/">
+<Base title={title} description={description} canonicalPath="/competitions/" schema={[schema, breadcrumbs]}>
   <Header />
   <main class="main" id="main">
     <div class="wrap stack">
+      <nav class="crumbs" aria-label="مسار التنقل">
+        <a href="/">الرئيسية</a>
+        <span aria-hidden="true">/</span>
+        <span aria-current="page">البطولات</span>
+      </nav>
+
       <div class="head">
         <h1>البطولات</h1>
         <p class="muted small">اختر بطولة لعرض مبارياتها ونتائجها.</p>
       </div>
+
+      <section class="card prose">
+        <p>
+          يضم الدليل {comps.length} بطولة ومسابقة، مرتّبة حسب المنطقة: أوروبا،
+          والعرب، وأمريكا الجنوبية، وبقية المسابقات. لكل بطولة صفحة تعرض
+          مباريات اليوم والغد ونتائج الأمس فيها، مع القناة الناقلة لكل مباراة
+          عند نشرها.
+        </p>
+        <p class="small muted">
+          تبحث عن جدول شامل؟ <a href="/matches/today/">مباريات اليوم</a> يجمع كل
+          البطولات في صفحة واحدة. وللقنوات: <a href="/channels/">دليل القنوات الناقلة</a>،
+          وللنتائج السابقة: <a href="/results/">نتائج الأيام الماضية</a>.
+        </p>
+      </section>
 
       {[...byArea.entries()].map(([area, list]) => (
         <section aria-labelledby={`a-${area}`}>
@@ -57,6 +105,18 @@ const description = `تصفّح البطولات المتاحة على ${cfg.bra
 </Base>
 
 <style>
+  .crumbs {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 12.5px;
+    color: var(--text-3);
+  }
+
+  .crumbs a:hover {
+    color: var(--lime);
+  }
+
   .head {
     display: flex;
     align-items: baseline;
