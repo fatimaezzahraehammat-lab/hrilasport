@@ -100,7 +100,109 @@ const otherForB = bMatches
   .sort((x, y) => y.utcDate.localeCompare(x.utcDate))
   .slice(0, 5);
 
+/**
+ * Form inside the published window. Only fixtures with a final score count, so
+ * a postponed or abandoned match never turns into a "loss". Meetings between
+ * these two sides are excluded: they are what the page is about, and counting
+ * them on both sides of a comparison double-counts the same match.
+ */
+const isMeeting = (m: Match) => includes(m, aSlug) && includes(m, bSlug);
+
+const formOf = (list: Match[], slug: string) => {
+  let playedN = 0,
+    won = 0,
+    drawn = 0,
+    lost = 0,
+    goalsFor = 0,
+    goalsAgainst = 0;
+  for (const m of list) {
+    if (isMeeting(m)) continue;
+    if (m.status !== "FINISHED" || m.score.home == null || m.score.away == null) continue;
+    const isHome = teamSlugOf(m.home.name) === slug;
+    const own = isHome ? m.score.home : m.score.away;
+    const opp = isHome ? m.score.away : m.score.home;
+    playedN++;
+    goalsFor += own;
+    goalsAgainst += opp;
+    if (own > opp) won++;
+    else if (own === opp) drawn++;
+    else lost++;
+  }
+  return { played: playedN, won, drawn, lost, goalsFor, goalsAgainst };
+};
+
+const formA = formOf(aMatches, aSlug);
+const formB = formOf(bMatches, bSlug);
+const lastMeeting = played[0] ?? null;
+
 const titleBase = `${focusHome.nameAr} ضد ${focusAway.nameAr}`;
+
+/**
+ * FAQ answers are built from values the source actually published. A question
+ * whose answer is unknown is omitted rather than filled with a guess — the
+ * matchup page should never invent a prediction or a broadcaster.
+ */
+const faq: { q: string; a: string }[] = [];
+
+if (liveMeeting) {
+  faq.push({
+    q: `هل مباراة ${titleBase} تُلعب الآن؟`,
+    a: `نعم، مباراة ${focusHome.nameAr} ضد ${focusAway.nameAr} جارية الآن في ${focus.competition.nameAr}${channelNameAr ? ` وتُنقل على ${channelNameAr}` : ""}. تُحدَّث النتيجة على صفحة المباراة بعد كل هدف.`,
+  });
+} else if (upcoming.length > 0) {
+  faq.push({
+    q: `متى مباراة ${titleBase}؟`,
+    a: `تُلعب مباراة ${focusHome.nameAr} ضد ${focusAway.nameAr} في ${focus.competition.nameAr} يوم ${formatDateLong(focus.utcDate, tz)} الساعة ${formatTime(focus.utcDate, tz)} بتوقيت ${tzLabel(tz)}.${channelNameAr ? ` الناقل: ${channelNameAr}.` : " لم يُعلن الناقل بعد."}`,
+  });
+} else if (lastMeeting) {
+  faq.push({
+    q: `متى كانت آخر مباراة بين ${teamA.nameAr} و${teamB.nameAr}؟`,
+    a: `آخر مواجهة بينهما في ${lastMeeting.competition.nameAr} كانت يوم ${formatDateLong(lastMeeting.utcDate, tz)} وانتهت ${lastMeeting.home.nameAr} ${lastMeeting.score.home ?? "-"} — ${lastMeeting.score.away ?? "-"} ${lastMeeting.away.nameAr}. لا توجد مواجهة جديدة بينهما في الجدول المنشور حالياً.`,
+  });
+}
+
+if (lastMeeting && (liveMeeting || upcoming.length > 0)) {
+  faq.push({
+    q: `ما نتيجة آخر مواجهة بين ${teamA.nameAr} و${teamB.nameAr}؟`,
+    a: `آخر مواجهة مسجّلة انتهت ${lastMeeting.home.nameAr} ${lastMeeting.score.home ?? "-"} — ${lastMeeting.score.away ?? "-"} ${lastMeeting.away.nameAr} في ${lastMeeting.competition.nameAr} يوم ${formatDateLong(lastMeeting.utcDate, tz)}.`,
+  });
+}
+
+if (channelNameAr) {
+  faq.push({
+    q: `على أي قناة تُنقل مباراة ${titleBase}؟`,
+    a: `بحسب الجدول المنشور تُنقل المباراة على ${channelNameAr}.${focus.venue ? ` وتُقام على ${focus.venue}.` : ""} قد تتغيّر القناة قبل الانطلاق، وتُحدَّث هذه الصفحة تلقائياً عند تغيّرها.`,
+  });
+}
+
+if (formA.played > 0 || formB.played > 0) {
+  const line = (name: string, f: typeof formA) =>
+    f.played === 0
+      ? `${name}: لا مباريات منتهية في النافذة الحالية`
+      : `${name}: ${f.played} مباراة (${f.won} فوز، ${f.drawn} تعادل، ${f.lost} خسارة) وسجل ${f.goalsFor} له مقابل ${f.goalsAgainst} عليه`;
+  faq.push({
+    q: `كيف كانت نتائج ${teamA.nameAr} و${teamB.nameAr} مؤخراً؟`,
+    a: `خلال الأيام المنشورة — ${line(teamA.nameAr, formA)}؛ و${line(teamB.nameAr, formB)}.`,
+  });
+}
+
+if (meetings.length > 1) {
+  faq.push({
+    q: `كم مرة يلتقي ${teamA.nameAr} و${teamB.nameAr} في الجدول الحالي؟`,
+    a: `${meetings.length} مواجهات داخل نافذة الأمس واليوم والغد، ${played.length} منها منتهية و${upcoming.length} قادمة${liveMeeting ? " وواحدة جارية الآن" : ""}.`,
+  });
+}
+
+const faqSchema = {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  mainEntity: faq.map((f) => ({
+    "@type": "Question",
+    name: f.q,
+    acceptedAnswer: { "@type": "Answer", text: f.a },
+  })),
+};
+
 const title = hasScore
   ? `${titleBase} — المواجهة والنتيجة ونتائج الفريقين | ${cfg.brandNameAr}`
   : `${titleBase} بث مباشر — المواجهة وموعد المباراة والقناة الناقلة | ${cfg.brandNameAr}`;
@@ -156,7 +258,7 @@ const matchHref = `/match/${encodeMatchSlug(focus)}/`;
   description={description}
   canonicalPath={canonicalPath}
   ogType="article"
-  schema={[schema, breadcrumbs]}
+  schema={[schema, breadcrumbs, faqSchema]}
 >
   <Header />
   <main class="main" id="main">
@@ -227,15 +329,84 @@ const matchHref = `/match/${encodeMatchSlug(focus)}/`;
           {focus.competition.nameAr} يوم {formatDateLong(focus.utcDate, tz)}.
           تُلعب المباراة على ملعب {focus.venue ?? "لم يُعلن بعد"}، وتبدأ في تمام
           الساعة {formatTime(focus.utcDate, tz)} بتوقيت {tzLabel(tz)}.
-        </p>
-        <p>
-          تابع صفحة المباراة قبل الانطلاق لمعرفة التشكيل المتوقع وحالة الفريقين،
-          وتُحدَّث النتيجة تلقائياً بعد صافرة البداية.
           {channelNameAr
             ? ` وتُنقل المباراة عبر ${channelNameAr}.`
             : " ولم يُعلن الناقل الرسمي للمباراة بعد."}
         </p>
+        {meetings.length > 1 && (
+          <p>
+            هذان الفريقان يلتقيان {meetings.length} مرات داخل الجدول المنشور
+            حالياً: {played.length} مواجهات قضت
+            {liveMeeting ? "، وواحدة جارية الآن" : ""}
+            {upcoming.length > 0 ? `، و${upcoming.length} قادمة` : ""}.
+            الصفحة تجمع كل مواجهات الفريقين في مكان واحد وتُحدَّث تلقائياً.
+          </p>
+        )}
       </section>
+
+      {(formA.played > 0 || formB.played > 0) && (
+        <section class="card" aria-labelledby="form-h">
+          <h2 id="form-h" class="card__head">
+            {teamA.nameAr} و{teamB.nameAr} في الأرقام
+          </h2>
+          <div class="tbl__wrap">
+            <table class="tbl">
+              <thead>
+                <tr>
+                  <th scope="col">الفريق</th>
+                  <th scope="col">لعب</th>
+                  <th scope="col">فوز</th>
+                  <th scope="col">تعادل</th>
+                  <th scope="col">خسارة</th>
+                  <th scope="col">له</th>
+                  <th scope="col">عليه</th>
+                </tr>
+              </thead>
+              <tbody>
+                {[
+                  { t: teamA, f: formA, slug: aSlug },
+                  { t: teamB, f: formB, slug: bSlug },
+                ].map(({ t, f, slug: s }) => (
+                  <tr>
+                    <th scope="row">
+                      <a href={`/teams/${s}/`}>{t.nameAr}</a>
+                    </th>
+                    <td class="num">{f.played}</td>
+                    <td class="num">{f.won}</td>
+                    <td class="num">{f.drawn}</td>
+                    <td class="num">{f.lost}</td>
+                    <td class="num">{f.goalsFor}</td>
+                    <td class="num">{f.goalsAgainst}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p class="tiny muted tbl__note">
+            المباريات المنتهية فقط داخل نافذة الأمس واليوم والغد، دون احتساب
+            مواجهات الفريقين مع بعضهما في هذا الجدول.
+          </p>
+        </section>
+      )}
+
+      {played.length > 0 && (
+        <section class="card" aria-labelledby="h2h-h">
+          <h2 id="h2h-h" class="card__head">سجل مواجهات {teamA.nameAr} و{teamB.nameAr}</h2>
+          <ul class="h2h">
+            {played.map((m) => (
+              <li>
+                <span class="h2h__date">{formatDateLong(m.utcDate, tz)}</span>
+                <a class="h2h__score" href={`/match/${encodeMatchSlug(m)}/`}>
+                  <span>{m.home.nameAr}</span>
+                  <strong dir="ltr">{m.score.home ?? "-"} — {m.score.away ?? "-"}</strong>
+                  <span>{m.away.nameAr}</span>
+                </a>
+                <span class="h2h__comp">{m.competition.nameAr}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {otherForA.length > 0 && (
         <section aria-labelledby="a-h">
@@ -270,6 +441,18 @@ const matchHref = `/match/${encodeMatchSlug(focus)}/`;
           <li><a href="/matches/">كل مباريات اليوم بث مباشر</a></li>
         </ul>
       </section>
+
+      {faq.length > 0 && (
+        <section class="card prose" aria-labelledby="faq-h">
+          <h2 id="faq-h">أسئلة شائعة عن {titleBase}</h2>
+          {faq.map((f) => (
+            <details class="faq">
+              <summary>{f.q}</summary>
+              <p>{f.a}</p>
+            </details>
+          ))}
+        </section>
+      )}
     </div>
   </main>
   <Footer />
@@ -424,6 +607,134 @@ const matchHref = `/match/${encodeMatchSlug(focus)}/`;
 
   .links a:hover {
     color: var(--lime);
+  }
+
+  .card__head {
+    font-size: 15px;
+    font-weight: 700;
+    margin: 0 0 12px;
+  }
+
+  .tbl__wrap {
+    overflow-x: auto;
+  }
+
+  .tbl {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+
+  .tbl th,
+  .tbl td {
+    padding: 8px 6px;
+    border-bottom: 1px solid var(--line);
+    text-align: start;
+  }
+
+  .tbl thead th {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-3);
+    white-space: nowrap;
+  }
+
+  .tbl tbody th {
+    font-weight: 600;
+    color: var(--text-1);
+    font-size: 13px;
+  }
+
+  .tbl tbody th a {
+    color: var(--text-1);
+  }
+
+  .tbl tbody th a:hover {
+    color: var(--lime);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .tbl .num {
+    font-variant-numeric: tabular-nums;
+    color: var(--text-2);
+  }
+
+  .tbl tr:last-child th,
+  .tbl tr:last-child td {
+    border-bottom: 0;
+  }
+
+  .tbl__note {
+    margin: 10px 0 0;
+    line-height: 1.7;
+  }
+
+  .h2h {
+    display: grid;
+    gap: 8px;
+  }
+
+  .h2h li {
+    display: grid;
+    gap: 3px;
+    padding: 10px 12px;
+    background: var(--ink-700);
+    border: 1px solid var(--line);
+    border-radius: var(--r-md);
+  }
+
+  .h2h__date,
+  .h2h__comp {
+    font-size: 11.5px;
+    color: var(--text-3);
+  }
+
+  .h2h__score {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    font-size: 13px;
+    color: var(--text-1);
+  }
+
+  .h2h__score strong {
+    font-variant-numeric: tabular-nums;
+    color: var(--lime);
+  }
+
+  .h2h__score:hover span {
+    color: var(--lime);
+  }
+
+  .faq {
+    border-bottom: 1px solid var(--line);
+    padding: 9px 0;
+  }
+
+  .faq:last-of-type {
+    border-bottom: 0;
+    padding-bottom: 0;
+  }
+
+  .faq summary {
+    cursor: pointer;
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--text-1);
+    line-height: 1.6;
+  }
+
+  .faq summary::marker {
+    color: var(--text-3);
+  }
+
+  .faq p {
+    margin: 7px 0 0;
+    font-size: 13px;
+    line-height: 1.8;
+    color: var(--text-2);
   }
 
   @media (max-width: 420px) {
