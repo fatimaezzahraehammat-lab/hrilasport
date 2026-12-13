@@ -207,14 +207,10 @@ const faqSchema = {
 const title = pickTitle([
   hasScore
     ? `${titleBase} — النتيجة ${focus.score.home}-${focus.score.away} ونتائج الفريقين | ${cfg.brandNameAr}`
-    : `${titleBase} بث مباشر — موعد المباراة والقناة الناقلة | ${cfg.brandNameAr}`,
-  hasScore
-    ? `${titleBase} — ${focus.competition.nameAr} | ${cfg.brandNameAr}`
-    : `${titleBase} بث مباشر — ${focus.competition.nameAr} | ${cfg.brandNameAr}`,
-  hasScore
-    ? `${titleBase} — ${focus.competition.nameAr}`
-    : `${titleBase} بث مباشر — ${focus.competition.nameAr}`,
-  `${titleBase} بث مباشر`,
+    : `${titleBase} — موعد المباراة والقناة الناقلة والمواجهات | ${cfg.brandNameAr}`,
+  `${titleBase} — ${focus.competition.nameAr} | ${cfg.brandNameAr}`,
+  `${titleBase} — ${focus.competition.nameAr}`,
+  `${titleBase} — المواجهات والنتائج`,
 ]);
 
 const description = hasScore

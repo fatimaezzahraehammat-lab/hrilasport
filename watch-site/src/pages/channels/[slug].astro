@@ -2,9 +2,9 @@
 import Base from "../../layouts/Base.astro";
 import WatchPlayer from "../../components/WatchPlayer.astro";
 import { readConfig } from "@shared/config";
-import { getChannelById, getChannelBySlug, selectRenderableSources } from "@shared/channels";
+import { getChannelById, getChannelBySlug, selectRenderableSources, CHANNELS } from "@shared/channels";
 import { getDayMatches, encodeMatchSlug } from "@shared/fixtures";
-import { formatTime, DEFAULT_TZ, tzLabel } from "@shared/format";
+import { formatDateLong, formatTime, DEFAULT_TZ, tzLabel, dayLabel, isLive } from "@shared/format";
 
 // Server-rendered so the fixture list under the player stays current.
 export const prerender = false;
@@ -22,6 +22,37 @@ const today = await getDayMatches(0, DEFAULT_TZ);
 const onChannel = today.matches.filter((m) => m.channelId === channel.id).slice(0, 10);
 
 /**
+ * The full window this channel is published for. A channel page that only
+ * listed today's fixtures was 78–112 words and changed nothing when today had
+ * none; adding yesterday and tomorrow gives the page real content (and the
+ * visitor a reason to keep it open) without inventing anything.
+ */
+const windowDays = await Promise.all(
+  ([-1, 0, 1] as const).map(async (offset) => {
+    try {
+      const d = await getDayMatches(offset, DEFAULT_TZ);
+      return { offset, matches: d.matches.filter((m) => m.channelId === channel.id) };
+    } catch {
+      return { offset, matches: [] as typeof onChannel };
+    }
+  }),
+);
+const windowMatches = windowDays.flatMap((d) => d.matches);
+const nextOnChannel =
+  [...windowMatches]
+    .filter((m) => m.status !== "FINISHED" && !isLive(m.status))
+    .sort((a, b) => a.utcDate.localeCompare(b.utcDate))[0] ?? null;
+const channelComps = [...new Set(windowMatches.map((m) => m.competition.nameAr))];
+
+/** Sibling channels from the same group, limited to ones that actually play. */
+const siblings = CHANNELS.filter(
+  (c) =>
+    c.id !== channel.id &&
+    (c.group ?? "streaming") === (channel.group ?? "streaming") &&
+    selectRenderableSources(c).length > 0,
+).slice(0, 8);
+
+/**
  * A channel page with no playable source promises "بث مباشر" and delivers
  * nothing. Match pages were already gated on this; the channel pages were not,
  * so four dead pages sat in the sitemap and were indexable. They stay reachable
@@ -34,6 +65,56 @@ const noindex = !playable;
 const title = `${channel.nameAr} بث مباشر — مباريات اليوم على القناة | ${cfg.brandNameAr}`;
 const description = `مشاهدة قناة ${channel.nameAr} (${channel.name}) بث مباشر، ومباريات اليوم التي تُنقل عليها ضمن مختلف البطولات — ${cfg.brandNameAr}.`;
 const canonicalPath = `/channels/${channel.slug}/`;
+
+/**
+ * FAQ built only from fixtures the source published for this channel. A
+ * question whose answer is unknown is left out rather than filled with a
+ * guess about the broadcaster's schedule.
+ */
+const faq: { q: string; a: string }[] = [];
+
+if (nextOnChannel) {
+  faq.push({
+    q: `متى المباراة القادمة على ${channel.nameAr}؟`,
+    a: `${nextOnChannel.home.nameAr} ضد ${nextOnChannel.away.nameAr} في ${nextOnChannel.competition.nameAr}، ${formatDateLong(nextOnChannel.utcDate, DEFAULT_TZ)} الساعة ${formatTime(nextOnChannel.utcDate, DEFAULT_TZ)} بتوقيت ${tzLabel(DEFAULT_TZ)}.`,
+  });
+} else {
+  faq.push({
+    q: `هل تُنقل مباريات اليوم على ${channel.nameAr}؟`,
+    a: `لا توجد مباريات معلنة على ${channel.nameAr} في الأيام المنشورة حالياً (الأمس واليوم والغد). يُحدَّث الجدول تلقائياً عند نشر مواعيد جديدة.`,
+  });
+}
+
+faq.push({
+  q: `كم مباراة تُنقل على ${channel.nameAr} في الجدول الحالي؟`,
+  a: `${windowMatches.length} مباراة داخل نافذة الأمس واليوم والغد${
+    channelComps.length > 0 ? `، ضمن ${channelComps.slice(0, 4).join("، ")}` : ""
+  }. القناة مذكورة في كل مباراة على حدة وقد تختلف من يوم لآخر.`,
+});
+
+if (playable) {
+  faq.push({
+    q: `كيف أشاهد ${channel.nameAr} أون لاين؟`,
+    a: `المشغّل مضمَّن أعلى الصفحة ويعمل في المتصفح مباشرة. إن لم يظهر، أوقف مانع الإعلانات أو أعد تحميل الصفحة. الإشارة تُدار من مزوّد القناة وليست من الموقع، وقد تتوقف مؤقتاً خارج أوقات البث.`,
+  });
+}
+
+if (siblings.length > 0) {
+  faq.push({
+    q: `ما القنوات المشابهة لـ${channel.nameAr}؟`,
+    a: `${siblings.slice(0, 5).map((s) => s.nameAr).join("، ")}. لكل قناة صفحة دائمة على الموقع بمشغّلها وجدول مبارياتها.`,
+  });
+}
+
+const faqSchema = {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  mainEntity: faq.map((f) => ({
+    "@type": "Question",
+    name: f.q,
+    acceptedAnswer: { "@type": "Answer", text: f.a },
+  })),
+};
 
 const schema = [
   {
@@ -54,6 +135,7 @@ const schema = [
       { "@type": "ListItem", position: 3, name: channel.nameAr, item: site + canonicalPath },
     ],
   },
+  faqSchema,
 ];
 ---
 
@@ -74,28 +156,80 @@ const schema = [
 
     <section aria-labelledby="on-h">
       <div class="sec-head">
-        <h2 id="on-h">مباريات اليوم على {channel.nameAr}</h2>
-        <span class="chip small num">{onChannel.length}</span>
+        <h2 id="on-h">مباريات {channel.nameAr} في الجدول</h2>
+        <span class="chip small num">{windowMatches.length}</span>
       </div>
-      {onChannel.length > 0 ? (
-        <ul class="list">
-          {onChannel.map((m) => (
-            <li>
-              <a class="row" href={`/watch/${encodeURIComponent(encodeMatchSlug(m))}/`}>
-                <span class="row__teams">{m.home.nameAr} — {m.away.nameAr}</span>
-                <span class="row__meta small muted">
-                  {m.competition.nameAr} · <span class="num">{formatTime(m.utcDate, DEFAULT_TZ)}</span> بتوقيت
-                  {tzLabel(DEFAULT_TZ)}
-                </span>
-              </a>
-            </li>
-          ))}
-        </ul>
-      ) : (
+      {windowMatches.length === 0 ? (
         <p class="small muted">
-          لا توجد مباريات معلنة على هذه القناة اليوم. <a class="link" href="/">راجع جدول اليوم</a>.
+          لا توجد مباريات معلنة على هذه القناة في الأيام المنشورة حالياً.{" "}
+          <a class="link" href="/">راجع جدول اليوم</a>.
+        </p>
+      ) : (
+        <div class="days">
+          {windowDays
+            .filter((d) => d.matches.length > 0)
+            .map((d) => (
+              <section class="day" aria-labelledby={`d-${d.offset}`}>
+                <h3 id={`d-${d.offset}`} class="day__h">
+                  {dayLabel(d.offset)}
+                  <span class="chip small num">{d.matches.length}</span>
+                </h3>
+                <ul class="list">
+                  {d.matches.map((m) => (
+                    <li>
+                      <a class="row" href={`/watch/${encodeURIComponent(encodeMatchSlug(m))}/`}>
+                        <span class="row__teams">{m.home.nameAr} — {m.away.nameAr}</span>
+                        <span class="row__meta small muted">
+                          {m.competition.nameAr} ·{" "}
+                          <span class="num">{formatTime(m.utcDate, DEFAULT_TZ)}</span> بتوقيت{" "}
+                          {tzLabel(DEFAULT_TZ)}
+                          {isLive(m.status) ? " · مباشر الآن" : ""}
+                        </span>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))}
+        </div>
+      )}
+    </section>
+
+    <section class="card prose" aria-labelledby="about-h">
+      <h2 id="about-h">عن قناة {channel.nameAr}</h2>
+      <p>
+        صفحة دائمة لمشاهدة <strong>{channel.nameAr}</strong> ({channel.name}) على
+        المتصفح، مع جدول المباريات التي تُنقل عليها في الأيام القريبة. تُدار إشارة
+        القناة من مزوّدها، وتُحدَّث هذه الصفحة تلقائياً كلما نُشرت مواعيد جديدة أو
+        تغيّرت القناة الناقلة لمباراة.
+      </p>
+      {channelComps.length > 0 && (
+        <p>
+          في الجدول الحالي تُنقل على القناة مباريات من:{" "}
+          {channelComps.slice(0, 6).join("، ")}.
         </p>
       )}
+    </section>
+
+    {siblings.length > 0 && (
+      <section class="card" aria-labelledby="sib-h">
+        <h2 id="sib-h" class="sib__head">قنوات أخرى</h2>
+        <ul class="sib">
+          {siblings.map((s) => (
+            <li><a href={`/channels/${s.slug}/`}>{s.nameAr}</a></li>
+          ))}
+        </ul>
+      </section>
+    )}
+
+    <section class="card prose" aria-labelledby="faq-h">
+      <h2 id="faq-h">أسئلة شائعة عن {channel.nameAr}</h2>
+      {faq.map((f) => (
+        <details class="faq">
+          <summary>{f.q}</summary>
+          <p>{f.a}</p>
+        </details>
+      ))}
     </section>
 
     <p class="small muted">
@@ -159,5 +293,89 @@ const schema = [
   .link {
     color: var(--lime);
     font-weight: 600;
+  }
+
+  .days {
+    display: grid;
+    gap: 18px;
+  }
+
+  .day__h {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text-2);
+    margin: 0 0 7px;
+  }
+
+  .prose {
+    padding: 18px;
+  }
+
+  .prose h2 {
+    font-size: 1.02rem;
+    margin-bottom: 8px;
+  }
+
+  .prose p {
+    color: var(--text-2);
+    font-size: 13.5px;
+    line-height: 1.8;
+    margin-bottom: 0.8em;
+  }
+
+  .prose p:last-child {
+    margin-bottom: 0;
+  }
+
+  .sib__head {
+    font-size: 1.02rem;
+    margin-bottom: 10px;
+  }
+
+  .sib {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+  }
+
+  .sib a {
+    display: inline-block;
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: var(--ink-700);
+    border: 1px solid var(--line);
+    font-size: 12.5px;
+    color: var(--text-2);
+  }
+
+  .sib a:hover {
+    border-color: var(--line-strong);
+    color: var(--text-1);
+  }
+
+  .faq {
+    border-bottom: 1px solid var(--line);
+    padding: 8px 0;
+  }
+
+  .faq:last-of-type {
+    border-bottom: 0;
+    padding-bottom: 0;
+  }
+
+  .faq summary {
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-1);
+    line-height: 1.6;
+  }
+
+  .faq p {
+    margin: 6px 0 0;
+    font-size: 12.5px;
   }
 </style>
