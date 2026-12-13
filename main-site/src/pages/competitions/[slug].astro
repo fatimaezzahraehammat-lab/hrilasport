@@ -7,7 +7,7 @@ import MatchCard from "../../components/MatchCard.astro";
 import { getMatchesForDate, encodeMatchSlug, collectTeams } from "@shared/fixtures";
 import { competitionBySlug, indexableCompetitions } from "@shared/competitions";
 import { readConfig } from "@shared/config";
-import { dayKeyFor, formatDateLong, formatTime, isLive, tzLabel } from "@shared/format";
+import { dayKeyFor, formatDateLong, formatTime, isLive, tzLabel, pickTitle } from "@shared/format";
 import { getChannelById } from "@shared/channels";
 import { resolveTz, tzQuery } from "../../lib/page";
 
@@ -41,7 +41,12 @@ const allMatches = sections.flatMap((s) => s.matches);
 const teams = collectTeams(allMatches).slice(0, 24);
 const origin = sections[0]?.origin ?? "seed";
 
-const title = `مباريات ${comp.nameAr} اليوم بث مباشر — الجدول والقنوات الناقلة والنتائج | ${cfg.brandNameAr}`;
+const title = pickTitle([
+  `مباريات ${comp.nameAr} اليوم بث مباشر — الجدول والقنوات الناقلة والنتائج | ${cfg.brandNameAr}`,
+  `مباريات ${comp.nameAr} اليوم بث مباشر — القنوات الناقلة | ${cfg.brandNameAr}`,
+  `مباريات ${comp.nameAr} اليوم بث مباشر — الجدول والقنوات الناقلة والنتائج`,
+  `مباريات ${comp.nameAr} اليوم بث مباشر`,
+]);
 const description = `جدول مباريات ${comp.nameAr} اليوم وغداً ونتائج الأمس: ${allMatches.length > 0 ? `${allMatches.length} مباراة في الأيام القريبة، ` : ""}المواعيد والقنوات الناقلة بث مباشر بتوقيت ${tzLabel(tz)}.`;
 
 const todayKey = dayKeyFor(0, tz);

@@ -18,6 +18,7 @@ import {
   TIMEZONES,
   DEFAULT_TZ,
   dayKeyFor,
+  pickTitle,
 } from "@shared/format";
 import { resolveTz } from "../../lib/page";
 
@@ -52,9 +53,20 @@ const dateAr = formatDateLong(match.utcDate, tz);
 const timeAr = formatTime(match.utcDate, tz);
 
 const titleBase = `${match.home.nameAr} ضد ${match.away.nameAr}`;
-const title = hasScore
-  ? `${titleBase} ${match.score.home}-${match.score.away} — نتيجة مباراة ${match.competition.nameAr} | ${cfg.brandNameAr}`
-  : `${titleBase} بث مباشر ${formatDateTitle(match.utcDate, tz)} — موعد المباراة والقناة الناقلة | ${cfg.brandNameAr}`;
+const title = pickTitle([
+  hasScore
+    ? `${titleBase} ${match.score.home}-${match.score.away} — نتيجة مباراة ${match.competition.nameAr} | ${cfg.brandNameAr}`
+    : `${titleBase} بث مباشر ${formatDateTitle(match.utcDate, tz)} — موعد المباراة والقناة الناقلة | ${cfg.brandNameAr}`,
+  hasScore
+    ? `${titleBase} ${match.score.home}-${match.score.away} — ${match.competition.nameAr} | ${cfg.brandNameAr}`
+    : `${titleBase} بث مباشر — ${match.competition.nameAr} | ${cfg.brandNameAr}`,
+  hasScore
+    ? `${titleBase} ${match.score.home}-${match.score.away} — ${match.competition.nameAr}`
+    : `${titleBase} بث مباشر — ${match.competition.nameAr}`,
+  hasScore
+    ? `${titleBase} ${match.score.home}-${match.score.away}`
+    : `${titleBase} بث مباشر`,
+]);
 
 const description = finished && hasScore
   ? `نتيجة مباراة ${titleBase} في ${match.competition.nameAr} انتهت ${match.score.home}-${match.score.away}. التفاصيل الكاملة، الملعب، والقناة الناقلة، وموعد المباراة بتوقيت ${tzLabel(tz)}.`

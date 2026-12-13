@@ -13,7 +13,7 @@ import {
 } from "@shared/fixtures";
 import { crestSrc } from "@shared/logos";
 import { readConfig } from "@shared/config";
-import { dayKeyFor, tzLabel, formatDateLong, formatTime, isLive } from "@shared/format";
+import { dayKeyFor, tzLabel, formatDateLong, formatTime, isLive, pickTitle } from "@shared/format";
 import { getChannelById } from "@shared/channels";
 import { resolveTz } from "../../lib/page";
 import type { Match } from "@shared/types";
@@ -156,7 +156,13 @@ Astro.response.headers.set(
   "public, max-age=0, s-maxage=180, stale-while-revalidate=900",
 );
 
-const title = `مباريات ${team.nameAr} اليوم بث مباشر — الجدول والنتائج والقنوات الناقلة | ${cfg.brandNameAr}`;
+const title = pickTitle([
+  `مباريات ${team.nameAr} اليوم بث مباشر — الجدول والنتائج والقنوات الناقلة | ${cfg.brandNameAr}`,
+  `مباريات ${team.nameAr} اليوم بث مباشر — الجدول والقنوات الناقلة | ${cfg.brandNameAr}`,
+  `مباريات ${team.nameAr} اليوم بث مباشر — الجدول والنتائج والقنوات الناقلة`,
+  `مباريات ${team.nameAr} اليوم بث مباشر | ${cfg.brandNameAr}`,
+  `مباريات ${team.nameAr} اليوم بث مباشر`,
+]);
 const description = upcoming[0]
   ? `موعد مباراة ${team.nameAr} القادمة: ${formatDateLong(upcoming[0].utcDate, tz)} ضد ${teamSlugOf(upcoming[0].home.name) === slug ? upcoming[0].away.nameAr : upcoming[0].home.nameAr}. الجدول الكامل والنتائج بتوقيت ${tzLabel(tz)}.`
   : `جدول مباريات ${team.nameAr} ونتائجها الأخيرة في ${comps.slice(0, 2).join(" و")}، مع القنوات الناقلة بتوقيت ${tzLabel(tz)}.`;

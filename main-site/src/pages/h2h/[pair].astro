@@ -19,6 +19,7 @@ import {
   formatDateTitle,
   tzLabel,
   isLive,
+  pickTitle,
 } from "@shared/format";
 import { dayKeyFor } from "@shared/format";
 import { resolveTz } from "../../lib/page";
@@ -203,9 +204,18 @@ const faqSchema = {
   })),
 };
 
-const title = hasScore
-  ? `${titleBase} — المواجهة والنتيجة ونتائج الفريقين | ${cfg.brandNameAr}`
-  : `${titleBase} بث مباشر — المواجهة وموعد المباراة والقناة الناقلة | ${cfg.brandNameAr}`;
+const title = pickTitle([
+  hasScore
+    ? `${titleBase} — النتيجة ${focus.score.home}-${focus.score.away} ونتائج الفريقين | ${cfg.brandNameAr}`
+    : `${titleBase} بث مباشر — موعد المباراة والقناة الناقلة | ${cfg.brandNameAr}`,
+  hasScore
+    ? `${titleBase} — ${focus.competition.nameAr} | ${cfg.brandNameAr}`
+    : `${titleBase} بث مباشر — ${focus.competition.nameAr} | ${cfg.brandNameAr}`,
+  hasScore
+    ? `${titleBase} — ${focus.competition.nameAr}`
+    : `${titleBase} بث مباشر — ${focus.competition.nameAr}`,
+  `${titleBase} بث مباشر`,
+]);
 
 const description = hasScore
   ? `كل ما يخص مواجهة ${titleBase}: النتيجة ${focus.score.home}-${focus.score.away} في ${focus.competition.nameAr} يوم ${formatDateLong(focus.utcDate, tz)}، مع آخر نتائج ${teamA.nameAr} و${teamB.nameAr} ومبارياتهما القادمة.`

@@ -2,6 +2,7 @@
 import Base from "../layouts/Base.astro";
 import Header from "../components/Header.astro";
 import Footer from "../components/Footer.astro";
+import { readConfig } from "@shared/config";
 
 export interface Props {
   title: string;
@@ -11,13 +12,35 @@ export interface Props {
   updated?: string;
 }
 const { title, description, canonicalPath, h1, updated } = Astro.props;
+
+/**
+ * Static pages were the only family without a BreadcrumbList: every data page
+ * already emits one, so search results rendered these as a flat URL with no
+ * "الرئيسية" trail. It costs two lines and makes the site's hierarchy legible
+ * for the pages that carry the trust copy (about, privacy, contact, sources).
+ */
+const cfg = readConfig();
+const site = cfg.siteUrl.replace(/\/$/, "");
+const breadcrumbs = {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  itemListElement: [
+    { "@type": "ListItem", position: 1, name: "الرئيسية", item: site + "/" },
+    { "@type": "ListItem", position: 2, name: h1, item: site + canonicalPath },
+  ],
+};
 ---
 
-<Base title={title} description={description} canonicalPath={canonicalPath}>
+<Base title={title} description={description} canonicalPath={canonicalPath} schema={[breadcrumbs]}>
   <Header />
   <main class="main" id="main">
     <div class="wrap">
       <article class="prose card">
+        <nav class="crumbs" aria-label="مسار التنقل">
+          <a href="/">الرئيسية</a>
+          <span aria-hidden="true">/</span>
+          <span>{h1}</span>
+        </nav>
         <header class="prose__head">
           <h1>{h1}</h1>
           {updated && <p class="prose__updated tiny muted">آخر تحديث: {updated}</p>}
@@ -40,6 +63,19 @@ const { title, description, canonicalPath, h1, updated } = Astro.props;
     margin-bottom: 18px;
     padding-bottom: 14px;
     border-bottom: 1px solid var(--line);
+  }
+
+  .crumbs {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 12.5px;
+    color: var(--text-3);
+    margin-bottom: 12px;
+  }
+
+  .crumbs a:hover {
+    color: var(--lime);
   }
 
   .prose__updated {

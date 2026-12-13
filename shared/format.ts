@@ -220,6 +220,23 @@ export function metaTitle(value: string, max: number = 70): string {
 }
 
 /**
+ * First candidate that fits the search-result budget.
+ *
+ * Titles are written as a priority ladder — most valuable segment first — so a
+ * length cut removes the brand or a modifier instead of the competition name.
+ * Splitting a finished title on "—" and dropping the tail did exactly the wrong
+ * thing: any fixture with long team names lost "الدوري الإنجليزي الممتاز" and
+ * kept only "إبسويتش تاون ضد نيوكاسل يونايتد 0-3".
+ */
+export function pickTitle(candidates: (string | null | undefined)[], max: number = 70): string {
+  const clean = candidates
+    .map((c) => (c ?? "").replace(/\s+/g, " ").trim())
+    .filter(Boolean);
+  for (const c of clean) if (c.length <= max) return c;
+  return trimToWord(clean[0] ?? "", max);
+}
+
+/**
  * Description that fits a search result and a social card (about 160 chars).
  * Cuts at a sentence end when one is close enough, otherwise at a word, and
  * marks the cut with an ellipsis so it does not read as a broken sentence.
