@@ -120,13 +120,9 @@ attached:
 Changing any of these requires a new deployment (they are read at build/SSR
 time, not per request in the browser).
 
-**The main site does not need `PUBLIC_SITE_URL`.** The middleware replaces it
-with the origin of the request (unless the host is localhost or a
-`.workers.dev` preview), so the canonical tag, `og:url`, the sitemap, the RSS
-feed and `robots.txt` always name the host that actually serves the page. That
-is also why a custom domain needs no variable change: the moment it serves the
-site, it becomes the canonical. A stale value in the dashboard — one pointed
-the whole site at a dead domain for a while — can no longer win.
+**If you set `PUBLIC_SITE_URL` to a real domain, set it on *both* the build
+environment and the runtime environment** — the canonical tag and the sitemap
+are generated from it.
 
 ---
 

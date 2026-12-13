@@ -2,16 +2,6 @@ import { defineMiddleware } from "astro:middleware";
 import { setRuntimeEnv } from "@shared/config";
 
 /**
- * True for a real, public hostname (not localhost, not a CI preview host).
- */
-function isPublicHost(hostname: string): boolean {
-  if (!/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(hostname)) return false;
-  if (hostname === "localhost") return false;
-  if (hostname.endsWith(".workers.dev")) return false;
-  return true;
-}
-
-/**
  * - Bridges Cloudflare runtime bindings into the shared config layer so
  *   provider keys are readable without importing Astro types into `shared`.
  * - Applies a conservative default cache policy. Pages override it.
@@ -25,15 +15,6 @@ export const onRequest = defineMiddleware(async (context, next) => {
   const runtime = (context.locals as any)?.runtime;
   if (runtime?.env) {
     setRuntimeEnv(runtime.env as Record<string, string | undefined>);
-  }
-
-  // Canonical, og:url, sitemap and robots must name the host that serves the
-  // page. A stale PUBLIC_SITE_URL in the Pages dashboard pointed all of them
-  // at an unrelated, failing domain — every page told Google to index that
-  // domain instead. The request host is the one fact that cannot go stale,
-  // and it becomes the right value automatically on a custom domain.
-  if (isPublicHost(context.url.hostname)) {
-    setRuntimeEnv({ PUBLIC_SITE_URL: context.url.origin });
   }
 
   const response = await next();
