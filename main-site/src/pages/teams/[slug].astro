@@ -80,6 +80,77 @@ const finished = mine
   .sort((a, b) => b.utcDate.localeCompare(a.utcDate));
 const live = mine.filter((m) => m.status === "LIVE" || m.status === "PAUSED");
 
+/**
+ * Everything below is derived from fixtures the source actually published.
+ * A team page used to be a title plus a two-line paragraph (73 words on
+ * average across 113 pages), which is thin content on 40% of the index.
+ * Each addition here is a fact about this team's real fixtures, not filler.
+ */
+const channelNames = [
+  ...new Set(
+    mine
+      .map((m) => getChannelById(m.channelId)?.nameAr ?? m.channelLabel)
+      .filter((n): n is string => Boolean(n)),
+  ),
+];
+const venue = mine.find((m) => m.venue)?.venue ?? null;
+
+const counts = {
+  total: mine.length,
+  live: live.length,
+  upcoming: upcoming.length,
+  finished: finished.length,
+};
+
+/** All fixtures in the window, oldest first, for the detail table. */
+const timeline = [...mine].sort((a, b) => a.utcDate.localeCompare(b.utcDate));
+
+const faq: { q: string; a: string }[] = [];
+if (nextMatch && nextOpponent) {
+  faq.push({
+    q: `متى مباراة ${team.nameAr} القادمة؟`,
+    a: `${team.nameAr} يواجه ${nextOpponent.nameAr} في ${nextMatch.competition.nameAr} يوم ${formatDateLong(nextMatch.utcDate, tz)}، الساعة ${formatTime(nextMatch.utcDate, tz)} بتوقيت ${tzLabel(tz)}.${nextChannel ? ` تُنقل المباراة على ${nextChannel}.` : ""}`,
+  });
+} else if (counts.finished > 0) {
+  faq.push({
+    q: `متى مباراة ${team.nameAr} القادمة؟`,
+    a: `لا توجد مباراة قادمة لـ${team.nameAr} في النافذة المنشورة حالياً (الأمس واليوم والغد). تُضاف المواعيد الجديدة تلقائياً عند نشرها.`,
+  });
+}
+if (channelNames.length > 0) {
+  faq.push({
+    q: `على أي قناة تُنقل مباريات ${team.nameAr}؟`,
+    a: `بحسب الجدول المنشور حالياً: ${channelNames.slice(0, 4).join("، ")}. القناة مذكورة في كل مباراة على حدة، وقد تختلف من مباراة لأخرى.`,
+  });
+}
+if (compLinks.length > 0) {
+  faq.push({
+    q: `في أي بطولة يلعب ${team.nameAr}؟`,
+    a: `يظهر ${team.nameAr} في الجدول الحالي ضمن: ${compLinks.map((c) => c.nameAr).join("، ")}.`,
+  });
+}
+if (finished[0]) {
+  const f = finished[0];
+  faq.push({
+    q: `ما آخر نتيجة مسجّلة لـ${team.nameAr}؟`,
+    a: `آخر مباراة منتهية: ${f.home.nameAr} ${f.score.home ?? "-"} — ${f.score.away ?? "-"} ${f.away.nameAr} في ${f.competition.nameAr}، ${formatDateLong(f.utcDate, tz)}.`,
+  });
+}
+faq.push({
+  q: `كم مباراة لـ${team.nameAr} في الجدول الآن؟`,
+  a: `${counts.total} مباراة داخل النافذة المنشورة (الأمس واليوم والغد)، منها ${counts.finished} منتهية و${counts.upcoming} قادمة${counts.live > 0 ? ` و${counts.live} جارية الآن` : ""}.`,
+});
+
+const faqSchema = {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  mainEntity: faq.map((f) => ({
+    "@type": "Question",
+    name: f.q,
+    acceptedAnswer: { "@type": "Answer", text: f.a },
+  })),
+};
+
 Astro.response.headers.set(
   "cache-control",
   "public, max-age=0, s-maxage=180, stale-while-revalidate=900",
@@ -113,7 +184,7 @@ const breadcrumbs = {
 };
 ---
 
-<Base title={title} description={description} canonicalPath={canonicalPath} schema={[schema, breadcrumbs]}>
+<Base title={title} description={description} canonicalPath={canonicalPath} schema={[schema, breadcrumbs, faqSchema]}>
   <Header />
   <main class="main" id="main">
     <div class="wrap stack">
@@ -142,17 +213,48 @@ const breadcrumbs = {
             : `لا توجد مباراة قادمة لـ${team.nameAr} ضمن النافذة المنشورة حالياً (الأمس واليوم والغد).`}
           {finished.length > 0 && ` آخر نتيجة مسجّلة: ${finished[0].home.nameAr} ${finished[0].score.home ?? "-"} — ${finished[0].score.away ?? "-"} ${finished[0].away.nameAr}.`}
         </p>
-        {compLinks.length > 0 && (
-          <p class="small muted">
-            يشارك في:{" "}
-            {compLinks.map((c, i) => (
-              <>
-                {i > 0 && " · "}
-                <a href={`/competitions/${c.slug}/`}>{c.nameAr}</a>
-              </>
-            ))}
-          </p>
-        )}
+      </section>
+
+      <section class="card" aria-labelledby="facts-h">
+        <h2 id="facts-h" class="facts__head">بطاقة {team.nameAr}</h2>
+        <dl class="facts__grid">
+          <div>
+            <dt>البطولات</dt>
+            <dd>
+              {compLinks.map((c, i) => (
+                <>
+                  {i > 0 && " · "}
+                  <a href={`/competitions/${c.slug}/`}>{c.nameAr}</a>
+                </>
+              ))}
+            </dd>
+          </div>
+          <div>
+            <dt>المباريات في الجدول</dt>
+            <dd>
+              {counts.total}
+              <span class="tiny muted">
+                {" "}({counts.finished} منتهية، {counts.upcoming} قادمة{counts.live > 0 ? `، ${counts.live} جارية` : ""})
+              </span>
+            </dd>
+          </div>
+          {channelNames.length > 0 && (
+            <div>
+              <dt>القنوات الناقلة</dt>
+              <dd>{channelNames.join("، ")}</dd>
+            </div>
+          )}
+          {venue && (
+            <div>
+              <dt>الملعب</dt>
+              <dd>{venue}</dd>
+            </div>
+          )}
+          <div>
+            <dt>النافذة المنشورة</dt>
+            <dd>الأمس واليوم والغد</dd>
+          </div>
+        </dl>
       </section>
 
       {live.length > 0 && (
@@ -191,6 +293,51 @@ const breadcrumbs = {
 
       {mine.length === 0 && <div class="empty"><p>لا توجد مباريات لهذا الفريق حالياً.</p></div>}
 
+      {timeline.length > 0 && (
+        <section class="card" aria-labelledby="detail-h">
+          <h2 id="detail-h" class="facts__head">جدول مباريات {team.nameAr} بالتفصيل</h2>
+          <div class="tbl__wrap">
+            <table class="tbl">
+              <thead>
+                <tr>
+                  <th scope="col">التاريخ</th>
+                  <th scope="col">الوقت</th>
+                  <th scope="col">المباراة</th>
+                  <th scope="col">البطولة</th>
+                  <th scope="col">القناة</th>
+                </tr>
+              </thead>
+              <tbody>
+                {timeline.map((m) => {
+                  const isHome = teamSlugOf(m.home.name) === slug;
+                  const opp = opponentOf(m);
+                  const ch = getChannelById(m.channelId)?.nameAr ?? m.channelLabel ?? "غير معلنة";
+                  const done = m.status === "FINISHED" && m.score.home != null;
+                  return (
+                    <tr>
+                      <td>{formatDateLong(m.utcDate, tz)}</td>
+                      <td class="num">{formatTime(m.utcDate, tz)}</td>
+                      <td>
+                        <a href={`/match/${encodeURIComponent(encodeMatchSlug(m))}/`}>
+                          {isHome ? "ضد" : "خارج الأرض"} {opp.nameAr}
+                        </a>
+                        {done && (
+                          <span class="num tbl__score" dir="ltr"> {m.score.home}-{m.score.away}</span>
+                        )}
+                      </td>
+                      <td>
+                        <a href={`/competitions/${m.competition.slug}/`}>{m.competition.nameAr}</a>
+                      </td>
+                      <td>{ch}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
       {opponents.length > 0 && (
         <section aria-labelledby="opp-h">
           <div class="section-head">
@@ -205,6 +352,18 @@ const breadcrumbs = {
           </ul>
         </section>
       )}
+
+      <section class="card prose" aria-labelledby="faq-h">
+        <h2 id="faq-h">أسئلة شائعة عن {team.nameAr}</h2>
+        {faq.map((f) => (
+          <div class="faq__item">
+            <details>
+              <summary>{f.q}</summary>
+              <p>{f.a}</p>
+            </details>
+          </div>
+        ))}
+      </section>
     </div>
   </main>
   <Footer />
@@ -269,5 +428,92 @@ const breadcrumbs = {
     border: 1px dashed var(--line-strong);
     border-radius: var(--r-lg);
     color: var(--text-2);
+  }
+
+  .facts__head {
+    font-size: 15px;
+    font-weight: 700;
+    margin: 0 0 12px;
+    color: var(--text-1);
+  }
+
+  .facts__grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 12px 20px;
+    margin: 0;
+  }
+
+  .facts__grid dt {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--text-3);
+    margin-bottom: 3px;
+  }
+
+  .facts__grid dd {
+    margin: 0;
+    font-size: 13.5px;
+    line-height: 1.6;
+    color: var(--text-1);
+  }
+
+  .facts__grid a {
+    color: var(--lime);
+    text-decoration: none;
+  }
+
+  .facts__grid a:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .tbl__wrap {
+    overflow-x: auto;
+    margin: 0 -4px;
+  }
+
+  .tbl {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12.5px;
+    min-width: 560px;
+  }
+
+  .tbl th {
+    text-align: start;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-3);
+    padding: 6px 8px;
+    border-bottom: 1px solid var(--line);
+    white-space: nowrap;
+  }
+
+  .tbl td {
+    padding: 8px;
+    border-bottom: 1px solid var(--line);
+    color: var(--text-2);
+    vertical-align: top;
+  }
+
+  .tbl tr:last-child td {
+    border-bottom: 0;
+  }
+
+  .tbl a {
+    color: var(--text-1);
+    text-decoration: none;
+  }
+
+  .tbl a:hover {
+    color: var(--lime);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .tbl__score {
+    font-weight: 700;
+    color: var(--lime);
   }
 </style>
