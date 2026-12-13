@@ -4,6 +4,7 @@ import Header from "../../components/Header.astro";
 import Footer from "../../components/Footer.astro";
 import MatchCard from "../../components/MatchCard.astro";
 import DemoBanner from "../../components/DemoBanner.astro";
+import ShareRow from "../../components/ShareRow.astro";
 import { getMatchById, getDayMatches, encodeMatchSlug, teamSlugOf, h2hPairOf } from "@shared/fixtures";
 import { readConfig } from "@shared/config";
 import { getChannelById, selectRenderableSources } from "@shared/channels";
@@ -51,6 +52,12 @@ const canonicalPath = `/match/${encodeMatchSlug(match)}/`;
 const h2hPair = h2hPairOf(match);
 const dateAr = formatDateLong(match.utcDate, tz);
 const timeAr = formatTime(match.utcDate, tz);
+
+// Share the page people need: the player when a channel exists, otherwise
+// this page. A shared result is what brings the next visitor in.
+const shareUrl = channel
+  ? `${cfg.watchUrl.replace(/\/$/, "")}/watch/${encodeURIComponent(encodeMatchSlug(match))}/`
+  : site + canonicalPath;
 
 const titleBase = `${match.home.nameAr} ضد ${match.away.nameAr}`;
 const title = pickTitle([
@@ -316,6 +323,8 @@ const faqSchema = {
           </div>
         )}
       </article>
+
+      <ShareRow url={shareUrl} title={titleBase} />
 
       <section class="card facts" aria-labelledby="facts-h">
         <h2 id="facts-h">معلومات المباراة</h2>
