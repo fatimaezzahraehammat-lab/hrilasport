@@ -14,7 +14,6 @@ import { dayKeyFor, DEFAULT_TZ, type DayOffset } from "@shared/format";
 export const GET: APIRoute = async ({ site }) => {
   const cfg = readConfig();
   const origin = (site?.href ?? cfg.watchUrl).replace(/\/$/, "");
-  const lastmod = new Date().toISOString();
 
   type Entry = { loc: string; changefreq: string; priority: string };
   const entries: Entry[] = [];
@@ -51,13 +50,16 @@ export const GET: APIRoute = async ({ site }) => {
   }
 
   const todayKey = dayKeyFor(0, DEFAULT_TZ);
+  // No <lastmod>: these pages change with live scores and channel state, so
+  // "now" on every request would be a constant lie and Google discounts a
+  // lastmod it cannot trust. Omission is the honest option, and the main site's
+  // sitemap carries real per-entry dates.
   const body = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${entries
   .map(
     (e) => `  <url>
     <loc>${e.loc}</loc>
-    <lastmod>${lastmod}</lastmod>
     <changefreq>${e.changefreq}</changefreq>
     <priority>${e.priority}</priority>
   </url>`,

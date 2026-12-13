@@ -21,8 +21,10 @@ export const GET: APIRoute = async () => {
   const site = cfg.siteUrl.replace(/\/$/, "");
 
   let items: string[] = [];
+  let lastBuild: string | null = null;
   try {
     const day = await getMatchesForDate(dayKeyFor(0));
+    if (day.matches.length > 0) lastBuild = new Date().toUTCString();
     items = day.matches
       .slice(0, 40)
       .map((m) => {
@@ -50,6 +52,7 @@ export const GET: APIRoute = async () => {
     <link>${site}/</link>
     <description>${esc("جدول مباريات اليوم والنتائج والقنوات الناقلة بالعربية.")}</description>
     <language>ar</language>
+    ${lastBuild ? `<lastBuildDate>${lastBuild}</lastBuildDate>` : ""}
     <atom:link href="${site}/rss.xml" rel="self" type="application/rss+xml" />
 ${items}
   </channel>
