@@ -1,0 +1,376 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>iptvn.site — Traffic Analytics</title>
+<style>
+  :root{
+    --bg:#0b1220; --panel:#111a2e; --panel2:#0e1628; --line:#22304d;
+    --text:#e8eefc; --muted:#8fa1bf; --lime:#b8e62e; --cyan:#38bdf8; --amber:#fbbf24;
+    --danger:#f87171; --radius:14px;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  a{color:var(--cyan)}
+  .wrap{max-width:1180px;margin:0 auto;padding:20px 16px 48px}
+  header{display:flex;flex-wrap:wrap;align-items:center;gap:12px;justify-content:space-between}
+  h1{font-size:22px;margin:0}
+  h1 .host{color:var(--lime)}
+  .sub{color:var(--muted);font-size:13px;margin-top:2px}
+  .live{display:inline-flex;align-items:center;gap:7px;background:#16281a;border:1px solid #2c522e;color:#a3e635;border-radius:999px;padding:3px 11px;font-size:12px;font-weight:600}
+  .live i{width:8px;height:8px;border-radius:50%;background:var(--lime);display:inline-block}
+  .controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:18px 0 8px}
+  .tabs{display:flex;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:3px}
+  .tabs button{appearance:none;border:0;background:transparent;color:var(--muted);font:600 13px inherit;padding:7px 16px;border-radius:999px;cursor:pointer}
+  .tabs button.active{background:var(--lime);color:#10160a}
+  .btn{appearance:none;border:1px solid var(--line);background:var(--panel);color:var(--text);font:600 13px inherit;padding:8px 14px;border-radius:999px;cursor:pointer;text-decoration:none}
+  .btn:hover{border-color:var(--cyan)}
+  .btn.primary{background:var(--lime);border-color:var(--lime);color:#10160a}
+  .meta{color:var(--muted);font-size:12.5px}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:14px 0}
+  .kpi{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px}
+  .kpi .label{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.06em}
+  .kpi .value{font-size:32px;font-weight:800;margin-top:4px}
+  .kpi .hint{color:var(--muted);font-size:12px;margin-top:2px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media (max-width:860px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:12px}
+  .card h2{font-size:15px;margin:0 0 12px}
+  .card h2 .tag{color:var(--muted);font-weight:400;font-size:12px}
+  .chart{display:flex;align-items:flex-end;gap:3px;height:170px;padding-top:8px}
+  .bar{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;min-width:0}
+  .bar .col{width:100%;max-width:34px;background:linear-gradient(180deg,var(--lime),#7cb518);border-radius:4px 4px 0 0;min-height:2px}
+  .bar .lab{color:var(--muted);font-size:10px;margin-top:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+  .bar .val{color:var(--text);font-size:11px;font-weight:700}
+  table{width:100%;border-collapse:collapse}
+  td,th{padding:7px 6px;border-bottom:1px solid var(--line);font-size:13.5px;vertical-align:top}
+  tr:last-child td{border-bottom:0}
+  .path{word-break:break-all;direction:ltr;text-align:left}
+  .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .share{height:6px;background:var(--panel2);border:1px solid var(--line);border-radius:999px;overflow:hidden;margin-top:5px}
+  .share i{display:block;height:100%;background:var(--cyan)}
+  .share.lime i{background:var(--lime)}
+  .empty{color:var(--muted);text-align:center;padding:26px 12px}
+  .empty strong{color:var(--text);display:block;font-size:16px;margin-bottom:6px}
+  .error{display:none;background:#2b1414;border:1px solid #6b2d2d;color:#fecaca;border-radius:var(--radius);padding:14px 16px;margin:12px 0;font-size:13.5px;white-space:pre-wrap;word-break:break-word}
+  details{background:var(--panel2);border:1px solid var(--line);border-radius:var(--radius);padding:12px 16px;margin:14px 0}
+  details summary{cursor:pointer;font-weight:700;font-size:14px}
+  .fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin-top:12px}
+  label{font-size:12px;color:var(--muted);display:block}
+  input{width:100%;margin-top:4px;background:var(--bg);border:1px solid var(--line);color:var(--text);border-radius:8px;padding:9px 10px;font:13px ui-monospace,Consolas,monospace}
+  .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+  .check{display:inline-flex;gap:7px;align-items:center;font-size:13px;color:var(--muted);cursor:pointer}
+  .check input{width:auto;margin:0}
+  footer{color:var(--muted);font-size:12px;margin-top:20px}
+  .spin{display:inline-block;animation:rot 1s linear infinite}
+  @keyframes rot{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1><span class="host">iptvn.site</span> — Traffic Analytics</h1>
+      <div class="sub">Cloudflare Web Analytics (RUM) · main site + watch site share one beacon token</div>
+    </div>
+    <span class="live"><i></i>Beacon installed</span>
+  </header>
+
+  <div class="controls">
+    <div class="tabs" id="rangeTabs">
+      <button data-range="24h">Last 24 hours</button>
+      <button data-range="7d" class="active">Last 7 days</button>
+      <button data-range="30d">Last 30 days</button>
+    </div>
+    <button class="btn primary" id="refreshBtn" type="button">↻ Refresh</button>
+    <label class="check"><input type="checkbox" id="autoRefresh" checked> Auto-refresh every 60s</label>
+    <a class="btn" href="https://iptvn.site" target="_blank" rel="noopener">Open iptvn.site (test visit) ↗</a>
+    <span class="meta" id="updatedAt">not loaded yet</span>
+  </div>
+
+  <div class="error" id="errorBox"></div>
+
+  <div class="kpis">
+    <div class="kpi"><div class="label">Pageviews</div><div class="value" id="kpiViews">–</div><div class="hint" id="kpiViewsHint">in selected range</div></div>
+    <div class="kpi"><div class="label">Visits</div><div class="value" id="kpiVisits">–</div><div class="hint">sessions (Cloudflare counted)</div></div>
+    <div class="kpi"><div class="label">Pages / visit</div><div class="value" id="kpiPpv">–</div><div class="hint">pageviews ÷ visits</div></div>
+    <div class="kpi"><div class="label">Mobile share</div><div class="value" id="kpiMobile">–</div><div class="hint" id="kpiTopCountry">top country: –</div></div>
+  </div>
+
+  <div class="card">
+    <h2 id="chartTitle">Pageviews per day</h2>
+    <div id="chart"><div class="empty">Loading…</div></div>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <h2>Top pages <span class="tag">path · pageviews</span></h2>
+      <div id="topPages"><div class="empty">Loading…</div></div>
+    </div>
+    <div>
+      <div class="card">
+        <h2>Top referrers <span class="tag">where clicks come from</span></h2>
+        <div id="topRefs"><div class="empty">Loading…</div></div>
+      </div>
+      <div class="card">
+        <h2>By host <span class="tag">main vs watch</span></h2>
+        <div id="byHost"><div class="empty">Loading…</div></div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Countries</h2>
+      <div id="byCountry"><div class="empty">Loading…</div></div>
+    </div>
+    <div class="card">
+      <h2>Devices</h2>
+      <div id="byDevice"><div class="empty">Loading…</div></div>
+    </div>
+  </div>
+
+  <details id="settingsBox">
+    <summary>Settings — API token &amp; IDs (usually not needed)</summary>
+    <p class="meta" style="margin:10px 0 0">
+      The local server normally supplies the token itself (.token file / CF_API_TOKEN env).
+      Paste a token here only to override it. It is kept in this browser's localStorage and sent to the local server only.
+      Account and Site tag for iptvn.site are pre-filled.
+    </p>
+    <div class="fields">
+      <label>Cloudflare API token (optional override)
+        <input id="inToken" type="password" placeholder="cfat_… or empty = use server token" autocomplete="off">
+      </label>
+      <label>Account ID
+        <input id="inAccount" type="text" autocomplete="off">
+      </label>
+      <label>Web Analytics site tag
+        <input id="inTag" type="text" autocomplete="off">
+      </label>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <button class="btn primary" id="saveSettings" type="button">Save &amp; reload</button>
+      <button class="btn" id="clearToken" type="button">Clear saved token</button>
+    </div>
+  </details>
+
+  <footer>
+    Data source: Cloudflare RUM adaptive groups for site tag <span id="tagEcho"></span>.
+    Cookieless, no user tracking. Numbers appear within minutes of real browser visits — search-engine crawlers and curl do not count.
+    Official view: <a href="https://dash.cloudflare.com/e9d1417896c9c660593b6990b8b664fb/web-analytics" target="_blank" rel="noopener">Cloudflare Web Analytics dashboard ↗</a>
+  </footer>
+</div>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const DEFAULTS = {
+  account: "e9d1417896c9c660593b6990b8b664fb",
+  tag: "bd4d2a9b13674bffbd50b2e03f048698",
+};
+const API_URL = location.protocol === "file:"
+  ? "http://127.0.0.1:8787/api/graphql"
+  : "/api/graphql";
+
+const cfg = {
+  account: localStorage.getItem("iptvn_cf_account") || DEFAULTS.account,
+  tag: localStorage.getItem("iptvn_cf_tag") || DEFAULTS.tag,
+  token: localStorage.getItem("iptvn_cf_token") || "",
+  range: "7d",
+};
+
+const RANGES = {
+  "24h": { ms: 24 * 3600 * 1000, timeDim: "datetimeHour", chartTitle: "Pageviews per hour (last 24h)" },
+  "7d":  { ms: 7 * 24 * 3600 * 1000, timeDim: "date", chartTitle: "Pageviews per day (last 7 days)" },
+  "30d": { ms: 30 * 24 * 3600 * 1000, timeDim: "date", chartTitle: "Pageviews per day (last 30 days)" },
+};
+
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fmt = (n) => Number(n || 0).toLocaleString("en-US");
+const safeDecode = (s) => { try { return decodeURIComponent(String(s)); } catch { return String(s); } };
+
+function queryFor(dims, limit, fromIso, toIso) {
+  return `query { viewer { accounts(filter:{accountTag:"${cfg.account}"}) { rumPageloadEventsAdaptiveGroups(limit:${limit}, filter:{siteTag:"${cfg.tag}", datetime_geq:"${fromIso}", datetime_leq:"${toIso}"}, orderBy:[count_DESC]) { count sum { visits } dimensions { ${dims} } } } } }`;
+}
+
+async function gql(query) {
+  const headers = { "content-type": "application/json" };
+  if (cfg.token) headers["x-cf-token"] = cfg.token;
+  const res = await fetch(API_URL, { method: "POST", headers, body: JSON.stringify({ query }) });
+  const text = await res.text();
+  let json = null;
+  try { json = JSON.parse(text); } catch { /* handled below */ }
+  if (!json) throw new Error("Dashboard server returned a non-JSON response (HTTP " + res.status + "). Is server.mjs running on port 8787?");
+  if (json.errors && json.errors.length && !json.data) {
+    throw new Error(json.errors.map((e) => e.message).join("\n"));
+  }
+  const rows = json.data?.viewer?.accounts?.[0]?.rumPageloadEventsAdaptiveGroups;
+  if (!Array.isArray(rows)) throw new Error("Unexpected Cloudflare response shape.");
+  return rows;
+}
+
+async function loadAll() {
+  const err = $("errorBox");
+  err.style.display = "none";
+  $("refreshBtn").innerHTML = '<span class="spin">↻</span> Loading…';
+  const range = RANGES[cfg.range];
+  const to = new Date();
+  const from = new Date(to.getTime() - range.ms);
+  const fromIso = from.toISOString();
+  const toIso = to.toISOString();
+  try {
+    const [totals, byTime, byPath, byRef, byCountry, byDevice, byHost] = await Promise.all([
+      gql(queryFor("siteTag", 1, fromIso, toIso)),
+      gql(queryFor(range.timeDim, 1000, fromIso, toIso)),
+      gql(queryFor("requestPath requestHost", 500, fromIso, toIso)),
+      gql(queryFor("refererHost", 100, fromIso, toIso)),
+      gql(queryFor("countryName", 100, fromIso, toIso)),
+      gql(queryFor("deviceType", 10, fromIso, toIso)),
+      gql(queryFor("requestHost", 10, fromIso, toIso)),
+    ]);
+    render({ totals, byTime, byPath, byRef, byCountry, byDevice, byHost, from, to });
+    $("updatedAt").textContent = "updated " + new Date().toLocaleTimeString();
+  } catch (e) {
+    err.textContent = "Could not load data.\n" + (e && e.message ? e.message : String(e)) +
+      "\n\nCheck: (1) server running via  node server.mjs  in tools/analytics-dashboard, (2) token has Web Analytics / GraphQL read permission.";
+    err.style.display = "block";
+    $("updatedAt").textContent = "failed to load";
+  } finally {
+    $("refreshBtn").textContent = "↻ Refresh";
+  }
+}
+
+function render(data) {
+  const { totals, byTime, byPath, byRef, byCountry, byDevice, byHost, from, to } = data;
+  const totalViews = totals.reduce((a, r) => a + (r.count || 0), 0);
+  const totalVisits = totals.reduce((a, r) => a + ((r.sum && r.sum.visits) || 0), 0);
+
+  $("kpiViews").textContent = fmt(totalViews);
+  $("kpiVisits").textContent = fmt(totalVisits);
+  $("kpiPpv").textContent = totalVisits > 0 ? (totalViews / totalVisits).toFixed(1) : "–";
+
+  const devTotal = byDevice.reduce((a, r) => a + (r.count || 0), 0);
+  const mobile = byDevice
+    .filter((r) => /mobile/i.test(r.dimensions.deviceType || ""))
+    .reduce((a, r) => a + (r.count || 0), 0);
+  $("kpiMobile").textContent = devTotal > 0 ? Math.round((mobile / devTotal) * 100) + "%" : "–";
+  $("kpiTopCountry").textContent = byCountry.length
+    ? "top country: " + (byCountry[0].dimensions.countryName || "?")
+    : "top country: –";
+  $("tagEcho").textContent = cfg.tag;
+
+  renderChart(byTime, from, to);
+  renderTable($("topPages"), byPath, (r) => r.dimensions.requestPath || "/", 10, totalViews, true);
+  renderTable($("topRefs"), byRef, (r) => r.dimensions.refererHost || "(direct / none)", 10, totalViews, false);
+  renderTable($("byHost"), byHost, (r) => r.dimensions.requestHost || "?", 10, totalViews, false);
+  renderTable($("byCountry"), byCountry, (r) => r.dimensions.countryName || "?", 10, totalViews, false);
+  renderTable($("byDevice"), byDevice, (r) => r.dimensions.deviceType || "?", 10, totalViews, false);
+}
+
+function emptyHtml() {
+  return '<div class="empty"><strong>No visits recorded in this range yet</strong>' +
+    "The beacon is installed and verified on iptvn.site. Real browser visits appear here within minutes " +
+    "(crawlers, curl and this dashboard itself do not count). Open the site once yourself, wait a couple of minutes, then refresh.</div>";
+}
+
+function renderTable(el, rows, labelFn, limit, total, decode) {
+  if (!rows || !rows.length) { el.innerHTML = emptyHtml(); return; }
+  const top = rows.slice(0, limit);
+  const denom = total > 0 ? total : rows.reduce((a, r) => a + (r.count || 0), 0) || 1;
+  let html = "<table>";
+  for (const r of top) {
+    const label = decode ? safeDecode(labelFn(r)) : String(labelFn(r));
+    const pct = Math.round(((r.count || 0) / denom) * 100);
+    html += '<tr><td class="path" title="' + esc(label) + '">' + esc(label) +
+      '<div class="share"><i style="width:' + Math.min(100, pct) + '%"></i></div></td>' +
+      '<td class="num"><strong>' + fmt(r.count) + "</strong><br>" +
+      '<span style="color:var(--muted)">' + pct + "%</span></td></tr>";
+  }
+  html += "</table>";
+  el.innerHTML = html;
+}
+
+function renderChart(rows, from, to) {
+  const range = RANGES[cfg.range];
+  $("chartTitle").textContent = range.chartTitle;
+  const el = $("chart");
+  if (!rows || !rows.length) { el.innerHTML = emptyHtml(); return; }
+
+  const buckets = [];
+  if (cfg.range === "24h") {
+    const map = new Map();
+    for (const r of rows) map.set(String(r.dimensions.datetimeHour || ""), (map.get(String(r.dimensions.datetimeHour || "")) || 0) + (r.count || 0));
+    const keys = [...map.keys()].sort();
+    for (const k of keys) buckets.push({ label: k.length >= 16 ? k.slice(11, 16) : k, value: map.get(k) });
+  } else {
+    const map = new Map();
+    for (const r of rows) {
+      const k = String(r.dimensions.date || "").slice(0, 10);
+      if (/^\d{4}-\d{2}-\d{2}$/.test(k)) map.set(k, (map.get(k) || 0) + (r.count || 0));
+    }
+    if (map.size) {
+      const start = new Date(from); start.setUTCHours(0, 0, 0, 0);
+      const end = new Date(to); end.setUTCHours(0, 0, 0, 0);
+      for (let d = new Date(start); d <= end; d.setUTCDate(d.getUTCDate() + 1)) {
+        const k = d.toISOString().slice(0, 10);
+        buckets.push({ label: k.slice(5), value: map.get(k) || 0 });
+      }
+    } else {
+      const m2 = new Map();
+      for (const r of rows) { const k = String(r.dimensions.date || ""); m2.set(k, (m2.get(k) || 0) + (r.count || 0)); }
+      for (const k of [...m2.keys()].sort()) buckets.push({ label: k, value: m2.get(k) });
+    }
+  }
+  if (!buckets.length) { el.innerHTML = emptyHtml(); return; }
+  const max = Math.max(...buckets.map((b) => b.value), 1);
+  let html = '<div class="chart">';
+  for (const b of buckets) {
+    const h = Math.max(2, Math.round((b.value / max) * 118));
+    html += '<div class="bar" title="' + esc(b.label) + ": " + fmt(b.value) + '">' +
+      '<div class="val">' + (b.value > 0 ? fmt(b.value) : "") + "</div>" +
+      '<div class="col" style="height:' + h + 'px"></div>' +
+      '<div class="lab">' + esc(b.label) + "</div></div>";
+  }
+  html += "</div>";
+  el.innerHTML = html;
+}
+
+// --- wiring -------------------------------------------------------------
+$("inAccount").value = cfg.account;
+$("inTag").value = cfg.tag;
+$("inToken").placeholder = cfg.token ? "•••••••• (saved in this browser)" : "cfat_… or empty = use server token";
+$("tagEcho").textContent = cfg.tag;
+
+$("rangeTabs").addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-range]");
+  if (!btn) return;
+  document.querySelectorAll("#rangeTabs button").forEach((b) => b.classList.toggle("active", b === btn));
+  cfg.range = btn.dataset.range;
+  loadAll();
+});
+
+$("refreshBtn").addEventListener("click", loadAll);
+
+$("saveSettings").addEventListener("click", () => {
+  cfg.account = $("inAccount").value.trim() || DEFAULTS.account;
+  cfg.tag = $("inTag").value.trim() || DEFAULTS.tag;
+  const t = $("inToken").value.trim();
+  if (t) { cfg.token = t; localStorage.setItem("iptvn_cf_token", t); }
+  localStorage.setItem("iptvn_cf_account", cfg.account);
+  localStorage.setItem("iptvn_cf_tag", cfg.tag);
+  $("inToken").value = "";
+  $("inToken").placeholder = cfg.token ? "•••••••• (saved in this browser)" : "cfat_…";
+  loadAll();
+});
+
+$("clearToken").addEventListener("click", () => {
+  cfg.token = "";
+  localStorage.removeItem("iptvn_cf_token");
+  $("inToken").placeholder = "cfat_… or empty = use server token";
+  loadAll();
+});
+
+setInterval(() => { if ($("autoRefresh").checked) loadAll(); }, 60000);
+
+loadAll();
+</script>
+</body>
+</html>

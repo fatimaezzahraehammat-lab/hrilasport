@@ -22,6 +22,7 @@ dist/
 .env
 .env.*
 !.env.example
+tools/analytics-dashboard/.token
 
 # agent / tooling scratch
 .freebuff/
