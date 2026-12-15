@@ -209,6 +209,7 @@ export function resolveEmblem(slug: string, providerUrl?: unknown): string | nul
  */
 const PROXY_HOSTS: RegExp[] = [
   /(^|\.)kooralive\.la$/i,
+  /(^|\.)kooralives\.com\.im$/i,
   /(^|\.)football-data\.org$/i,
   /(^|\.)api-sports\.io$/i,
 ];

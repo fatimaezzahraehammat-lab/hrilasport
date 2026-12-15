@@ -1,5 +1,7 @@
 /**
- * kooralive.la fixture source.
+ * kooralives.com.im fixture source (migrated from kooralive.la on
+ * 2026-12-15; the old domain's /matches-today/ now serves an empty
+ * no-data page, which broke the site until BASE was updated).
  *
  * Why this exists: the free API-Football plan only serves a three-day window
  * and does not cover the 2026 season for most leagues, which cannot power a
@@ -25,7 +27,7 @@ import { channelIdFromName } from "../channels";
 import { resolveCrest } from "../logos";
 import { dayKeyFor } from "../format";
 
-const BASE = "https://kooralive.la";
+const BASE = "https://kooralives.com.im";
 const PATHS: Record<number, string> = {
   [-1]: "/matches-yesterday/",
   [0]: "/matches-today/",
@@ -233,7 +235,15 @@ export function parseKooraPage(html: string, dateKey: string): KooraParseResult 
 
   // Markers but nothing parsed means the markup changed. Throwing is the whole
   // point: it surfaces as a data error instead of an empty "no matches" page.
+  // Exception: the source's own empty-day state is a single AY_Match block
+  // holding <p class="no-data__msg">لا يوجد مباريات هذا اليوم</p>. That is a
+  // legitimate "no fixtures published", not a markup break — return empty
+  // instead of throwing (seen 2026-12-15 when the old domain served it).
   if (matches.length === 0 && blocksSeen > 0) {
+    const firstChunk = html.slice(starts[0] as number, starts[1] ?? html.length);
+    if (blocksSeen === 1 && /<p class="no-data__msg">/.test(firstChunk)) {
+      return { matches: [], blocksSeen, dropped: [] };
+    }
     throw new Error(
       `koora: found ${blocksSeen} match blocks but parsed none (first reason: ${dropped[0]?.reason ?? "unknown"})`,
     );
