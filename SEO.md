@@ -8,6 +8,51 @@ assumption.
 
 ---
 
+## 0. Status update — 17 December 2026
+
+Main site now runs on the custom domain **`iptvn.site`** (Cloudflare zone
+active since 13 Dec); the watch site stays on the free
+**`hrilasport-watch.pages.dev`**. Both are still the same Astro SSR apps.
+
+Measured on 17 Dec 2026 against production:
+
+| Check | Result |
+| --- | --- |
+| Main sitemap | 187 URLs, all `https://iptvn.site` |
+| Watch sitemap | 36 URLs, all playable channels + matches with an authorized source |
+| Crawl of all 223 sitemap URLs | 223/223 HTTP 200; 1 `<h1>` each; self canonical; 0 accidental `noindex`; 0 duplicate titles/descriptions; 0 malformed JSON-LD; 0 pages under 120 words (avg 336) |
+| Titles / descriptions | All within 70 / 158 characters |
+| IndexNow | 187 main + 36 watch URLs submitted 17 Dec (api.indexnow.org + bing.com/indexnow → 200); key files serve 200 |
+| Host consolidation | `http://` → 301 HTTPS, `www.iptvn.site` → 301 `https://iptvn.site/`, HSTS 180 days + `nosniff` enabled at the zone; TLS minimum 1.2 |
+| Analytics | Cloudflare Web Analytics beacon active on both origins; RUM events received for `iptvn.site` |
+
+Changes shipped 17 Dec (`22f12ad` + follow-up):
+
+- Homepage has a **"شاهد الآن — بث مباشر"** block linking every fixture that
+  resolves to an authorized watch player (same gate as the watch pages) —
+  10 links on 17 Dec, including the Real Madrid match. Before this the
+  homepage had zero links to watch pages.
+- Homepage carries a visible FAQ + matching `FAQPage` JSON-LD built from the
+  day's real counts, and links to `/results/` and `/how-to-watch/`.
+- Competition pages link channels in their published fixtures that have a
+  playable watch channel page; watch channel pages link back to the main
+  channels hub and homepage.
+- Removed untested "auto-updates without reloading" wording; pages state
+  that live data refreshes from the source on reload.
+- `www.iptvn.site` added to the Pages project + proxied CNAME, 301 to apex.
+
+**Indexing reality (measured 17 Dec):** Bing's `site:iptvn.site` returned
+zero results; edge logs 13–17 Dec show no Googlebot or Bingbot requests to
+the zone (only ClaudeBot, GPTBot, facebookexternalhit and scanners); RUM has
+zero human pageviews today. The domain is 4 days old with no backlinks and
+`PUBLIC_GSC_VERIFICATION` / `PUBLIC_BING_VERIFICATION` are still unset.
+Ranking cannot be forced from code alone: the next owner step is verifying
+the domain in Google Search Console and Bing Webmaster Tools (owner's
+accounts, ~5 min each) and submitting both sitemaps, plus real shares/links
+(Facebook/X/Instagram sessions are still logged out).
+
+---
+
 ## 1. Where the site actually stands
 
 Measured on `hrilasport.pages.dev` / `hrilasport-watch.pages.dev`, 13 Dec 2026:
