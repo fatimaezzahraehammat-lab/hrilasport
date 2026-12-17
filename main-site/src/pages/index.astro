@@ -8,7 +8,8 @@ import MatchGroups from "../components/MatchGroups.astro";
 import MatchCard from "../components/MatchCard.astro";
 import { getDayMatches, encodeMatchSlug } from "@shared/fixtures";
 import { readConfig } from "@shared/config";
-import { dayWindow, formatDateLong, formatDateTitle, tzLabel, dayLabel, DEFAULT_TZ } from "@shared/format";
+import { getChannelById, selectRenderableSources, selectMatchSources } from "@shared/channels";
+import { dayWindow, formatDateLong, formatDateTitle, formatTime, isLive, statusLabel, tzLabel, dayLabel, DEFAULT_TZ } from "@shared/format";
 import { resolveTz, groupByCompetition, liveMatches, countByStatus } from "../lib/page";
 import { indexableCompetitions } from "@shared/competitions";
 
@@ -25,6 +26,29 @@ const live = liveMatches(day.matches);
 const stats = countByStatus(day.matches);
 const dateLong = formatDateLong(day.matches[0]?.utcDate ?? new Date().toISOString(), tz);
 const comps = indexableCompetitions().slice(0, 12);
+const watchBase = cfg.watchUrl.replace(/\/$/, "");
+
+/**
+ * Fixtures that actually resolve to a player on the watch origin, with the
+ * same authorization gate the watch pages use. Linking them from the main
+ * homepage gives the watch origin crawlable internal links and gives a
+ * visitor who searches "مباريات اليوم" a one-tap path to the stream.
+ */
+const watchList = day.matches
+  .filter((m) => {
+    const ch = m.channelId ? getChannelById(m.channelId) : undefined;
+    return (
+      selectMatchSources(m.id).length > 0 ||
+      Boolean(ch && selectRenderableSources(ch).length > 0)
+    );
+  })
+  .sort((a, b) => {
+    const al = isLive(a.status) ? 0 : 1;
+    const bl = isLive(b.status) ? 0 : 1;
+    return al - bl || a.utcDate.localeCompare(b.utcDate);
+  });
+const watchChannelName = (m: (typeof day.matches)[number]) =>
+  getChannelById(m.channelId)?.nameAr ?? m.channelLabel ?? null;
 
 Astro.response.headers.set(
   "cache-control",
@@ -53,13 +77,47 @@ const schema = {
     })),
   },
 };
+
+/** Asked-and-answered questions, kept in sync with the visible FAQ block. */
+const faq: { q: string; a: string }[] = [];
+if (day.matches.length > 0) {
+  faq.push({
+    q: "كم مباراة اليوم ومتى تبدأ؟",
+    a:
+      `يضم جدول اليوم ${stats.total} مباراة ضمن ${new Set(day.matches.map((m) => m.competition.slug)).size} بطولة` +
+      `${stats.live > 0 ? `، منها ${stats.live} جارية الآن` : ""}. تُعرض المواعيد بتوقيت ${tzLabel(tz)} ويمكن تغيير التوقيت من أعلى الصفحة.`,
+  });
+  faq.push({
+    q: "كيف أعرف القناة الناقلة لمباراة اليوم؟",
+    a: "تظهر القناة الناقلة أسفل كل بطاقة مباراة وفي صفحة المباراة نفسها، متى نشرها المصدر. المباريات التي لم تُعلن قناتها بعد تُعرض بدون قناة بدلاً من تخمينها.",
+  });
+  if (watchList.length > 0) {
+    faq.push({
+      q: "هل يمكنني مشاهدة المباريات من الموقع؟",
+      a: `نعم، ${watchList.length} مباراة من مباريات اليوم لها صفحة مشاهدة بمشغّل القناة في الموقع الشقيق. اضغط «شاهد الآن» للانتقال إليها.`,
+    });
+  }
+  faq.push({
+    q: "أين أجد نتائج مباريات الأمس؟",
+    a: "يمكنك مراجعة نتائج الأمس كاملة من صفحة النتائج أو من جدول نتائج الأمس، مع الدرجات وحالة كل مباراة.",
+  });
+}
+const faqSchema = {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  mainEntity: faq.map((f) => ({
+    "@type": "Question",
+    name: f.q,
+    acceptedAnswer: { "@type": "Answer", text: f.a },
+  })),
+};
 ---
 
 <Base
   title={title}
   description={description}
   canonicalPath="/"
-  schema={schema}
+  schema={[schema, ...(faq.length > 0 ? [faqSchema] : [])]}
 >
   <Header />
   <main class="main" id="main">
@@ -99,6 +157,45 @@ const schema = {
       </section>
 
       <DemoBanner origin={day.origin} note={day.note} />
+
+      {watchList.length > 0 && (
+        <section aria-labelledby="watch-h">
+          <div class="section-head">
+            <h2 id="watch-h">شاهد الآن — بث مباشر</h2>
+            <a class="small muted" href={`${watchBase}/`} rel="noopener">صفحة المشاهدة</a>
+          </div>
+          <ul class="watch-list">
+            {watchList.map((m) => {
+              const chName = watchChannelName(m);
+              const live = isLive(m.status);
+              return (
+                <li>
+                  <a
+                    class="watch-row"
+                    href={`${watchBase}/watch/${encodeURIComponent(encodeMatchSlug(m))}/`}
+                    rel="noopener"
+                  >
+                    <span class="watch-row__teams">
+                      {m.home.nameAr} ضد {m.away.nameAr}
+                    </span>
+                    <span class="watch-row__meta">
+                      {m.competition.nameAr}
+                      {chName && <> · {chName}</>}
+                      {" · "}
+                      {live ? (
+                        <span class="watch-row__live">{statusLabel(m.status, m.minute)}</span>
+                      ) : (
+                        <span class="num">{formatTime(m.utcDate, tz)}</span>
+                      )}
+                    </span>
+                    <span class="watch-row__cta">شاهد الآن</span>
+                  </a>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
 
       {live.length > 0 && (
         <section aria-labelledby="live-h">
@@ -146,12 +243,25 @@ const schema = {
                   <p>
           تبحث عن <strong>بث مباشر مباريات اليوم</strong>؟ ستجد هنا موعد كل لقاء، القناة
           الناقلة له، ونتيجته أولا بأول، إضافة إلى <a href="/matches/tomorrow/">مباريات الغد</a>
-          و<a href="/matches/yesterday/">نتائج مباريات الأمس</a>.
+          و<a href="/matches/yesterday/">نتائج مباريات الأمس</a> و<a href="/results/">صفحة النتائج</a>.
+          ولطريقة المشاهدة خطوة بخطوة اطّلع على <a href="/how-to-watch/">دليل المشاهدة</a>.
         </p>
         <p class="small muted">
           المواعيد المعروضة محسوبة على أساس توقيت {tzLabel(tz)}، ويمكن تغييره من صفحة المباراة.
         </p>
       </section>
+
+      {faq.length > 0 && (
+        <section class="card intro" aria-labelledby="faq-h">
+          <h2 id="faq-h">أسئلة شائعة عن مباريات اليوم</h2>
+          {faq.map((f) => (
+            <details class="faq">
+              <summary>{f.q}</summary>
+              <p>{f.a}</p>
+            </details>
+          ))}
+        </section>
+      )}
 
       <section aria-labelledby="comps-h">
         <div class="section-head">
@@ -300,5 +410,82 @@ const schema = {
   .comp__area {
     font-size: 11px;
     color: var(--text-3);
+  }
+
+  .watch-list {
+    display: grid;
+    gap: 7px;
+  }
+
+  .watch-row {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    grid-template-areas:
+      "teams cta"
+      "meta cta";
+    align-items: center;
+    gap: 2px 12px;
+    padding: 11px 14px;
+    background: var(--ink-700);
+    border: 1px solid rgba(214, 255, 63, 0.28);
+    border-radius: var(--r-md);
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+  }
+
+  .watch-row:hover {
+    background: var(--ink-600);
+    border-color: var(--lime);
+  }
+
+  .watch-row__teams {
+    grid-area: teams;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text-1);
+  }
+
+  .watch-row__meta {
+    grid-area: meta;
+    font-size: 11.5px;
+    color: var(--text-3);
+  }
+
+  .watch-row__live {
+    color: var(--live);
+    font-weight: 700;
+  }
+
+  .watch-row__cta {
+    grid-area: cta;
+    padding: 6px 13px;
+    border-radius: 999px;
+    background: var(--lime);
+    color: var(--lime-ink);
+    font-size: 12.5px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .faq {
+    border-bottom: 1px solid var(--line);
+    padding: 9px 0;
+  }
+
+  .faq:last-of-type {
+    border-bottom: 0;
+    padding-bottom: 0;
+  }
+
+  .faq summary {
+    cursor: pointer;
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--text-1);
+    line-height: 1.6;
+  }
+
+  .faq p {
+    margin: 6px 0 0;
+    font-size: 13px;
   }
 </style>

@@ -17,6 +17,17 @@ export const onRequest = defineMiddleware(async (context, next) => {
     setRuntimeEnv(runtime.env as Record<string, string | undefined>);
   }
 
+  // One canonical host: www.iptvn.site 301s to the apex so links to either
+  // name consolidate on the URL every canonical already points to.
+  const host = context.url.hostname.toLowerCase();
+  if (host.startsWith("www.")) {
+    const target = new URL(context.url);
+    target.hostname = host.slice(4);
+    target.protocol = "https:";
+    target.port = "";
+    return context.redirect(target.toString(), 301);
+  }
+
   const response = await next();
 
   const type = response.headers.get("content-type") ?? "";

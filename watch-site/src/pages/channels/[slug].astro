@@ -209,6 +209,20 @@ const schema = [
           {channelComps.slice(0, 6).join("، ")}.
         </p>
       )}
+      <p>
+        لمتابعة جدول جميع القنوات ومباريات اليوم على الموقع الرئيسي:{" "}
+        <a
+          class="link"
+          href={`${cfg.siteUrl.replace(/\/$/, "")}/channels/`}
+          rel="noopener"
+        >
+          القنوات الناقلة لمباريات اليوم
+        </a>
+        {" · "}
+        <a class="link" href={`${cfg.siteUrl.replace(/\/$/, "")}/`} rel="noopener">
+          مباريات اليوم
+        </a>
+      </p>
     </section>
 
     {siblings.length > 0 && (

@@ -8,7 +8,7 @@ import { getMatchesForDate, encodeMatchSlug, collectTeams } from "@shared/fixtur
 import { competitionBySlug, indexableCompetitions } from "@shared/competitions";
 import { readConfig } from "@shared/config";
 import { dayKeyFor, formatDateLong, formatTime, isLive, matchCountAr, tzLabel, pickTitle } from "@shared/format";
-import { getChannelById } from "@shared/channels";
+import { getChannelById, selectRenderableSources } from "@shared/channels";
 import { resolveTz, tzQuery } from "../../lib/page";
 
 const cfg = readConfig();
@@ -68,6 +68,21 @@ const channelNames = [
 const kickoffs = todayMatches
   .map((m) => formatTime(m.utcDate, tz))
   .filter((v, i, a) => a.indexOf(v) === i);
+
+/**
+ * Channels in this competition's published fixtures that resolve to an
+ * authorized player on the watch origin. Linked only when playable, so the
+ * page never sends a visitor to an empty player.
+ */
+const playableChannels = [
+  ...new Map(
+    allMatches
+      .map((m) => (m.channelId ? getChannelById(m.channelId) : undefined))
+      .filter((c): c is NonNullable<typeof c> => Boolean(c && selectRenderableSources(c).length > 0))
+      .map((c) => [c.id, c] as const),
+  ).values(),
+];
+const watchBase = cfg.watchUrl.replace(/\/$/, "");
 
 const faq: { q: string; a: string }[] = [
   {
@@ -202,6 +217,17 @@ const nextKey = dayKeyFor(1, tz);
         {slug === "saudi-pro-league" && (
           <p>
             دليل القنوات: <a href="/guides/saudi-pro-league/">القنوات الناقلة للدوري السعودي للمحترفين</a> بحسب ما هو منشور في الجدول حالياً.
+          </p>
+        )}
+        {playableChannels.length > 0 && (
+          <p>
+            مشاهدة القنوات الناقلة في الجدول:{" "}
+            {playableChannels.map((c, i) => (
+              <>
+                {i > 0 && " · "}
+                <a href={`${watchBase}/channels/${c.slug}/`} rel="noopener">{c.nameAr}</a>
+              </>
+            ))}
           </p>
         )}
       </section>
