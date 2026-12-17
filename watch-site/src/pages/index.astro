@@ -2,7 +2,7 @@
 import Base from "../layouts/Base.astro";
 import { readConfig } from "@shared/config";
 import { getDayMatches, encodeMatchSlug } from "@shared/fixtures";
-import { getChannelById, selectRenderableSources } from "@shared/channels";
+import { getChannelById, selectRenderableSources, selectMatchSources } from "@shared/channels";
 import { crestSrc } from "@shared/logos";
 import type { Match } from "@shared/types";
 import {
@@ -49,7 +49,7 @@ const description =
 /** A fixture is watchable only when its channel resolves to an authorized source. */
 const sourceGate = (m: Match) => {
   const ch = getChannelById(m.channelId);
-  return Boolean(ch && selectRenderableSources(ch).length > 0);
+  return selectMatchSources(m.id).length > 0 || Boolean(ch && selectRenderableSources(ch).length > 0);
 };
 const watchableMatches = sorted.filter(sourceGate);
 
@@ -90,7 +90,9 @@ function rows(list: Match[]) {
     // Same gate the match page and the sitemap use: a fixture without an
     // authorized source has nothing to watch, so it is shown as a row of
     // information rather than a link that lands on "المشغّل غير متاح".
-    const playable = Boolean(channel && selectRenderableSources(channel).length > 0);
+    const playable =
+      selectMatchSources(m.id).length > 0 ||
+      Boolean(channel && selectRenderableSources(channel).length > 0);
     return { m, channelName, live, scored, homeWin, awayWin, playable };
   });
 }
