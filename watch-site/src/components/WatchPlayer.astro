@@ -3,6 +3,7 @@ import {
   DEFAULT_SANDBOX,
   getChannelById,
   selectRenderableSources,
+  selectMatchSources,
   channelsWithPlayableSource,
 } from "@shared/channels";
 import type { ChannelSource } from "@shared/types";
@@ -10,13 +11,23 @@ import type { ChannelSource } from "@shared/types";
 export interface Props {
   /** The channel whose authorized sources should be offered. */
   channelId: string;
+  /** The fixture, for match-specific embeds (e.g. Shahid match streams). */
+  matchId?: string;
   /** Shown in the fallback so the visitor knows what is missing. */
   channelNameAr?: string | null;
 }
 
-const { channelId, channelNameAr } = Astro.props;
+const { channelId, matchId, channelNameAr } = Astro.props;
 const channel = getChannelById(channelId);
-const sources: ChannelSource[] = channel ? selectRenderableSources(channel) : [];
+const channelSources: ChannelSource[] = channel ? selectRenderableSources(channel) : [];
+const matchSources: ChannelSource[] = matchId ? selectMatchSources(matchId) : [];
+const seenUrls = new Set<string>();
+const sources: ChannelSource[] = [];
+for (const s of [...matchSources, ...channelSources]) {
+  if (seenUrls.has(s.embedUrl)) continue;
+  seenUrls.add(s.embedUrl);
+  sources.push(s);
+}
 const source = sources[0] ?? null;
 
 // The sandbox is ALWAYS the server-side policy constant — never a value that
@@ -40,7 +51,7 @@ const alternatives = sources.length === 0
       class="player__frame"
       data-watch-player="true"
       src={source!.embedUrl}
-      title={`${channel?.nameAr ?? channelId} — مشاهدة مباراة`}
+      title={`${channel?.nameAr ?? channelNameAr ?? source!.labelAr ?? channelId} — مشاهدة مباراة`}
       sandbox={sandbox}
       allowFullscreen
       loading="eager"

@@ -3,7 +3,7 @@ import Base from "../../layouts/Base.astro";
 import WatchPlayer from "../../components/WatchPlayer.astro";
 import { readConfig } from "@shared/config";
 import { getMatchById, getDayMatches, encodeMatchSlug } from "@shared/fixtures";
-import { getChannelById, selectRenderableSources } from "@shared/channels";
+import { getChannelById, selectRenderableSources, selectMatchSources } from "@shared/channels";
 import { crestSrc } from "@shared/logos";
 import ShareRow from "../../components/ShareRow.astro";
 import { formatDateLong, formatDateTitle, formatTime, isLive, statusLabel, tzLabel, DEFAULT_TZ } from "@shared/format";
@@ -35,7 +35,9 @@ const channelNameAr = channel?.nameAr ?? match?.channelLabel ?? null;
  * `noindex, follow` — still crawlable, still a working internal link, just not
  * submitted as a result.
  */
-const playable = channel ? selectRenderableSources(channel).length > 0 : false;
+const matchSources = match ? selectMatchSources(match.id) : [];
+const playable =
+  matchSources.length > 0 || (channel ? selectRenderableSources(channel).length > 0 : false);
 const noindex = !match || !playable;
 
 // Other fixtures today in the same competition: real internal links, and a
@@ -152,7 +154,7 @@ const schema = schemas.length > 0 ? schemas : undefined;
           </p>
         </header>
 
-        <WatchPlayer channelId={channel?.id ?? ""} channelNameAr={channelNameAr} />
+        <WatchPlayer channelId={channel?.id ?? ""} channelNameAr={channelNameAr} matchId={match.id} />
 
         <ShareRow url={site + canonicalPath} title={title} />
 

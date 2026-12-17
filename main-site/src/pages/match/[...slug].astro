@@ -7,7 +7,7 @@ import DemoBanner from "../../components/DemoBanner.astro";
 import ShareRow from "../../components/ShareRow.astro";
 import { getMatchById, getDayMatches, encodeMatchSlug, teamSlugOf, h2hPairOf } from "@shared/fixtures";
 import { readConfig } from "@shared/config";
-import { getChannelById, selectRenderableSources } from "@shared/channels";
+import { getChannelById, selectRenderableSources, selectMatchSources } from "@shared/channels";
 import { crestSrc } from "@shared/logos";
 import {
   formatTime,
@@ -42,7 +42,9 @@ Astro.response.headers.set(
 
 const channel = getChannelById(match.channelId);
 const channelNameAr = channel?.nameAr ?? match.channelLabel ?? null;
-const playable = channel ? selectRenderableSources(channel).length > 0 : false;
+const matchSources = selectMatchSources(match.id);
+const playable =
+  matchSources.length > 0 || (channel ? selectRenderableSources(channel).length > 0 : false);
 const live = isLive(match.status);
 const finished = match.status === "FINISHED";
 const hasScore = match.score.home != null && match.score.away != null;
@@ -55,9 +57,10 @@ const timeAr = formatTime(match.utcDate, tz);
 
 // Share the page people need: the player when a channel exists, otherwise
 // this page. A shared result is what brings the next visitor in.
-const shareUrl = channel
-  ? `${cfg.watchUrl.replace(/\/$/, "")}/watch/${encodeURIComponent(encodeMatchSlug(match))}/`
-  : site + canonicalPath;
+const shareUrl =
+  channel || matchSources.length > 0
+    ? `${cfg.watchUrl.replace(/\/$/, "")}/watch/${encodeURIComponent(encodeMatchSlug(match))}/`
+    : site + canonicalPath;
 
 const titleBase = `${match.home.nameAr} ضد ${match.away.nameAr}`;
 const title = pickTitle([
@@ -302,7 +305,7 @@ const faqSchema = {
           </div>
         </div>
 
-        {(channel || channelNameAr) && (
+        {(channel || channelNameAr || matchSources.length > 0) && (
           <div class="watch">
             <div class="watch__info">
               <span class="watch__label">القناة الناقلة</span>
@@ -311,7 +314,7 @@ const faqSchema = {
                 {channel && <span class="tiny muted">({channel.name})</span>}
               </span>
             </div>
-            {channel && (
+            {(channel || matchSources.length > 0) && (
               <a
                 class="btn btn--primary"
                 href={`${cfg.watchUrl.replace(/\/$/, "")}/watch/${encodeURIComponent(encodeMatchSlug(match))}/`}

@@ -1,5 +1,6 @@
 import type { Channel, ChannelSource } from "./types";
 import embedsRaw from "./data/embeds.json";
+import matchEmbedsRaw from "./data/match-embeds.json";
 
 /** A pending embed source, as synced from iframes.txt by scripts/sync-iframes.mjs. */
 interface PendingSource {
@@ -13,6 +14,47 @@ interface PendingSource {
 
 const embeds: { version?: number; sources?: PendingSource[] } =
   embedsRaw ?? { version: 1, sources: [] };
+
+/** A per-match embed source, keyed by the match id (not a channel). */
+interface MatchEmbedSource {
+  matchId?: string;
+  embedUrl?: string;
+  quality?: string;
+  labelAr?: string;
+  label?: string;
+  authorized?: boolean;
+}
+
+const matchEmbeds: { version?: number; sources?: MatchEmbedSource[] } =
+  matchEmbedsRaw ?? { version: 1, sources: [] };
+
+/**
+ * Sources bound to one fixture rather than to a broadcaster.
+ *
+ * Some feeds (e.g. Shahid match streams) are published per game and have no
+ * channel-level player, so they are registered in `match-embeds.json` keyed by
+ * the stable match id. Same authorization gate and sandbox policy as channel
+ * sources: only `authorized: true`, https URLs, and the exact policy sandbox.
+ */
+export function selectMatchSources(matchId: string | null | undefined): ChannelSource[] {
+  if (!matchId) return [];
+  const out: ChannelSource[] = [];
+  for (const s of matchEmbeds.sources ?? []) {
+    if (s.matchId !== matchId) continue;
+    if (!s.authorized) continue;
+    if (!s.embedUrl || !s.embedUrl.startsWith("https://")) continue;
+    out.push({
+      id: `match:${s.matchId}:${s.embedUrl}`,
+      labelAr: s.labelAr ?? "بث مباشر",
+      label: s.label ?? s.embedUrl,
+      embedUrl: s.embedUrl,
+      sandbox: DEFAULT_SANDBOX,
+      authorized: true,
+      quality: s.quality || undefined,
+    });
+  }
+  return out;
+}
 
 /**
  * Centralised channel registry.
